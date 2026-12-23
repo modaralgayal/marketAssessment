@@ -12,7 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.24",
     "@mea/shared": "*",
     "@tanstack/react-query": "^5.62.7",
     "firebase": "^13.5.1",
