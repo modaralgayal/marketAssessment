@@ -4,6 +4,7 @@ import { prisma } from "../prisma.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { webBaseUrl } from "../env.js";
 import { sendMail } from "../lib/mailer.js";
+import { publicLimiter } from "../middleware/security.js";
 import {
   createAccessRequestSchema,
   approveAccessRequestSchema,
@@ -40,8 +41,9 @@ function toDto(r: {
   };
 }
 
-/** Public: a visitor (buyer or manufacturer) requests an account. No auth. */
-accessRequestsRouter.post("/", async (req, res, next) => {
+/** Public: a visitor (buyer or manufacturer) requests an account. No auth.
+ *  Rate-limited per IP: 10 requests per hour. */
+accessRequestsRouter.post("/", publicLimiter(10, 60), async (req, res, next) => {
   try {
     const data = createAccessRequestSchema.parse(req.body ?? {});
     const created = await prisma.accessRequest.create({

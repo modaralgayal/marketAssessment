@@ -154,7 +154,7 @@ export const customerProfileSchema = z.object({
   contacts: z.array(contactPersonSchema).min(1, "Add at least one contact person"),
   productCategory: optionalText,
   companyInfo: optionalText,
-  dataPool: z.record(z.unknown()).optional(),
+  dataPool: z.record(z.string(), z.unknown()).optional(),
   customerStatus: z.enum(customerStatuses).optional(),
   category: z.enum(customerCategories).optional(),
 });

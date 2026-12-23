@@ -18,7 +18,7 @@ const LIVE_TOKEN = "live-regression-token";
 const REGRESSION_EMAIL = "stale-regression@example.com";
 
 vi.mock("../lib/firebaseAdmin.js", () => ({
-  verifyIdToken: vi.fn(async (token: string) => {
+  verifySessionCookie: vi.fn(async (token: string) => {
     if (token === TEST_TOKEN) {
       return { uid: TEST_UID, email: TEST_EMAIL, email_verified: true };
     }
@@ -31,6 +31,8 @@ vi.mock("../lib/firebaseAdmin.js", () => ({
     throw new Error("invalid token");
   }),
   adminAuth: vi.fn(),
+  verifyIdToken: vi.fn(),
+  createSessionCookie: vi.fn(),
   getFirebaseUser: vi.fn(async () => ({ providerData: [{ providerId: "password" }] })),
   generatePasswordResetLink: vi.fn(async () => "https://example.com/reset"),
   generateEmailVerificationLink: vi.fn(async () => "https://example.com/verify"),
@@ -41,9 +43,12 @@ import { app } from "../index.js";
 import { prisma } from "../prisma.js";
 import * as firebaseAdmin from "../lib/firebaseAdmin.js";
 
-const auth = { Authorization: `Bearer ${TEST_TOKEN}` };
+const auth = { Cookie: `mea_session=${TEST_TOKEN}`, Origin: "http://localhost:5173" };
 
 beforeAll(async () => {
+  // Clear leftovers from a previous run (the invite is unique by token and
+  // survives the account delete, since it only detaches via SetNull).
+  await prisma.invite.deleteMany({ where: { token: "self-delete-invite" } });
   await prisma.account.deleteMany({ where: { firebaseUid: TEST_UID } });
   await prisma.account.create({
     data: {
@@ -144,7 +149,7 @@ describe("Stale firebaseUid (regression: 'no account' on Google sign-in)", () =>
   it("returns 403 'Account not found' when the token uid ≠ stored firebaseUid", async () => {
     const res = await request(app)
       .get("/api/accounts/me")
-      .set({ Authorization: `Bearer ${LIVE_TOKEN}` });
+      .set({ Cookie: `mea_session=${LIVE_TOKEN}`, Origin: "http://localhost:5173" });
     expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/account not found/i);
   });
@@ -153,7 +158,7 @@ describe("Stale firebaseUid (regression: 'no account' on Google sign-in)", () =>
     await prisma.account.update({ where: { firebaseUid: STALE_UID }, data: { firebaseUid: LIVE_UID } });
     const res = await request(app)
       .get("/api/accounts/me")
-      .set({ Authorization: `Bearer ${LIVE_TOKEN}` });
+      .set({ Cookie: `mea_session=${LIVE_TOKEN}`, Origin: "http://localhost:5173" });
     expect(res.status).toBe(200);
     expect(res.body.email).toBe(REGRESSION_EMAIL);
     // The Firebase UID is never leaked to the client.

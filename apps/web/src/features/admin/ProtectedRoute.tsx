@@ -15,10 +15,8 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const token = await user.getIdToken();
-        const res = await fetch(`${BASE}/api/admin/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        // Identity travels in the httpOnly session cookie, not a JS-held token.
+        const res = await fetch(`${BASE}/api/admin/me`, { credentials: "include" });
         if (!cancelled) setIsAdmin(res.ok);
       } catch {
         if (!cancelled) setIsAdmin(false);

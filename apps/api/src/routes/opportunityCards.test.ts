@@ -6,7 +6,9 @@ const TEST_UID = "test-manufacturer-uid";
 const TEST_TOKEN = "test-firebase-token";
 
 vi.mock("../lib/firebaseAdmin.js", () => ({
-  verifyIdToken: vi.fn(async (token: string) => {
+  verifyIdToken: vi.fn(),
+  createSessionCookie: vi.fn(),
+  verifySessionCookie: vi.fn(async (token: string) => {
     if (token === TEST_TOKEN) {
       return { uid: TEST_UID, email: "maker@example.com", email_verified: true };
     }
@@ -19,7 +21,7 @@ import { app } from "../index.js";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 
-const auth = { Authorization: `Bearer ${TEST_TOKEN}` };
+const auth = { Cookie: `mea_session=${TEST_TOKEN}`, Origin: "http://localhost:5173" };
 const AGENT_KEY = "secret-agent-key";
 
 beforeAll(async () => {

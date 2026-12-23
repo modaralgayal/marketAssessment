@@ -57,10 +57,10 @@ cheap and makes the AI/Firebase/R2/Sheets integrations individually testable.
 |---|---|
 | Frontend | Vite 6 + React 18 + TypeScript, Tailwind, React Router, TanStack Query, React Hook Form |
 | Backend | Node 20 + Express + TypeScript (`tsx watch` in dev) |
-| Database | PostgreSQL + Prisma 6 |
+| Database | PostgreSQL + Prisma 7 (driver adapter `@prisma/adapter-pg`) |
 | Validation | Zod (shared front/back via `packages/shared`) |
-| Admin auth | Firebase Authentication (Google) + email allowlist (`ADMIN_EMAILS`) |
-| Accounts auth | Firebase (Google **and** Email/Password) |
+| Admin auth | Firebase Authentication (Google) + email allowlist (`ADMIN_EMAILS`), via httpOnly session cookie |
+| Accounts auth | Firebase (Google **and** Email/Password), via httpOnly session cookie |
 | File storage | Cloudflare R2 (S3-compatible), behind `StorageProvider` |
 | AI | `@anthropic-ai/sdk`, model `claude-haiku-4-5-20251001` (`CLAUDE_API_KEY`) |
 | Email | Nodemailer (`SMTP_*`, optional) |
@@ -150,7 +150,11 @@ holds dev data shown in `/admin` locally). Prod uses **Render Postgres** (set in
 dashboard for `mea-api`, not in `.env`). "Prod and dev have different data" is expected.
 
 **Single Firebase project** (`market-entry-assessment`) for dev **and** prod — no separate
-dev/prod Firebase project. The backend verifies ID tokens via the Admin SDK.
+dev/prod Firebase project. The backend verifies the ID token once at sign-in (`POST /api/auth/session`) and then
+issues an httpOnly `mea_session` cookie; the browser never sends bearer tokens.
+
+**Database TLS.** In production, a non-local `DATABASE_URL` is forced to TLS (`sslmode=require`, encrypted, no
+certificate check unless you set `sslmode=verify-full` with `sslrootcert`). Plain `disable`/`prefer` are rejected.
 
 Accounts are keyed by `firebaseUid`, not email. If a previously-working Google sign-in starts
 showing *"This Google account doesn't have a workspace"*, the stored `firebaseUid` no longer

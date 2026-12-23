@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useForm, type FieldErrors } from "react-hook-form";
+import { useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   submissionSchema,
@@ -110,7 +110,7 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
     handleSubmit,
     formState: { errors },
   } = useForm<SubmissionInput>({
-    resolver: zodResolver(submissionSchema),
+    resolver: zodResolver(submissionSchema) as unknown as Resolver<SubmissionInput>,
     shouldFocusError: false,
     defaultValues: {
       otherCerts: [],

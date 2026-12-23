@@ -17,7 +17,7 @@ import ProtectedRoute from "./ProtectedRoute";
 
 const harness = vi.hoisted(() => ({
   authState: {
-    user: null as null | { getIdToken: () => Promise<string> },
+    user: null as null | { email: string; emailVerified: boolean },
     loading: false,
   },
 }));
@@ -66,7 +66,7 @@ describe("ProtectedRoute", () => {
   });
 
   it("redirects an authenticated non-admin user to /admin/login after the admin check", async () => {
-    harness.authState.user = { getIdToken: vi.fn<() => Promise<string>>().mockResolvedValue("tok") };
+    harness.authState.user = { email: "user@example.com", emailVerified: true };
     stubAdminMe(false); // /api/admin/me returns 403
 
     renderAdminRoute(<div>ADMIN CONTENT</div>);
@@ -76,7 +76,7 @@ describe("ProtectedRoute", () => {
   });
 
   it("renders admin content for an authenticated admin user", async () => {
-    harness.authState.user = { getIdToken: vi.fn<() => Promise<string>>().mockResolvedValue("tok") };
+    harness.authState.user = { email: "admin@example.com", emailVerified: true };
     stubAdminMe(true); // /api/admin/me returns 200
 
     renderAdminRoute(<div>ADMIN CONTENT</div>);
@@ -86,7 +86,7 @@ describe("ProtectedRoute", () => {
   });
 
   it("shows the loading state while the admin check is in flight", () => {
-    harness.authState.user = { getIdToken: vi.fn<() => Promise<string>>().mockResolvedValue("tok") };
+    harness.authState.user = { email: "admin@example.com", emailVerified: true };
     // fetch never settles, so the gate stays in its "checking" state.
     (globalThis as unknown as { fetch: ReturnType<typeof vi.fn> }).fetch = vi.fn(
       () => new Promise<never>(() => {}),

@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, setPersistence, inMemoryPersistence } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -12,9 +12,9 @@ export const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
 
-// Persist the auth session in localStorage so a page refresh restores the signed-in
-// user instead of dropping them to /login. Without this the app relies on Firebase's
-// implicit default, which can lose the session on refresh in some environments.
-setPersistence(auth, browserLocalPersistence).catch(() => {
+// Keep the Firebase session in memory only: no ID or refresh token is written to
+// localStorage/IndexedDB where script injection could read it. A page refresh is
+// restored from the httpOnly session cookie (GET /api/auth/session) instead.
+setPersistence(auth, inMemoryPersistence).catch(() => {
   /* persistence is best-effort; sign-in still works for the active tab */
 });

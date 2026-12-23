@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { UserRecord } from "firebase-admin/auth";
+import { resolveFirebaseUser } from "../lib/session.js";
 import {
-  verifyIdToken,
   deleteFirebaseUser,
   getFirebaseUser,
   generatePasswordResetLink,
@@ -168,11 +168,10 @@ accountsRouter.delete("/me", requireAuth, auditLog, async (req, res, next) => {
  */
 accountsRouter.post("/bootstrap", async (req, res, next) => {
   try {
-    const header = req.header("authorization") ?? "";
-    const match = header.match(/^Bearer (.+)$/i);
-    if (!match) return res.status(401).json({ error: "Missing bearer token" });
-
-    const decoded = await verifyIdToken(match[1]!);
+    // Identity comes from the session cookie (set by POST /api/auth/session
+    // right after sign-in). No Account exists yet, so this doesn't use requireAuth.
+    const decoded = await resolveFirebaseUser(req);
+    if (!decoded) return res.status(401).json({ error: "Not signed in" });
     // Email verification is no longer a hard gate: email/password sign-ups are
     // allowed immediately and nudged to verify later (Firebase still sends the
     // verification email). The real security boundary is the single-use ACCOUNT

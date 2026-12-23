@@ -65,7 +65,7 @@ export const opportunityCardSchema = z.object({
   // DRAFT / IN_REVIEW / POSTED / PAUSED enum (see api/src/routes/opportunityCards.ts).
   // "Delete" is handled as a separate destructive action, not a status value.
   status: opportunityStatusLabelSchema.optional(),
-  attributes: z.record(z.unknown()).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type OpportunityCardInput = z.infer<typeof opportunityCardSchema>;

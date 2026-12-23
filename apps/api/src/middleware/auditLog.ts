@@ -10,6 +10,7 @@
  */
 
 import type { Request, Response, NextFunction } from "express";
+import { recordAudit } from "../lib/audit.js";
 
 export function auditLog(req: Request, res: Response, next: NextFunction) {
   // Capture the original end so we can log AFTER the response is sent
@@ -25,6 +26,14 @@ export function auditLog(req: Request, res: Response, next: NextFunction) {
       status: res.statusCode,
     };
     console.log(`[audit] ${JSON.stringify(entry)}`);
+    // Persist to the append-only AuditEvent table (fire-and-forget; never throws).
+    void recordAudit({
+      action: "ADMIN_REQUEST",
+      actor: (req as any).admin?.uid ?? null,
+      req,
+      status: res.statusCode,
+      detail: { admin },
+    });
     return originalEnd(...args);
   } as typeof res.end;
 

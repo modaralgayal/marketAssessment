@@ -66,7 +66,8 @@ export default function AccountSettings() {
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState<string | null>(null);
 
-  const isGoogleOnly = user?.providerData?.every((p) => p.providerId !== "password") ?? false;
+  // Google sign-in has no password to change. The session records which provider signed in.
+  const isGoogleOnly = user?.signInProvider === "google.com";
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();

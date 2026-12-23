@@ -11,3 +11,4 @@ export * from "./opportunityCard";
 export * from "./sourcingInquiry";
 export * from "./matchSuggestion";
 export * from "./conversation";
+export * from "./session";

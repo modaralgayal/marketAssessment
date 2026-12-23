@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model Submission {
@@ -922,4 +921,25 @@ enum SfdaStatus {
   IN_PROCESS
   NOT_YET
   UNSURE
+}
+
+// ── Audit trail ───────────────────────────────────────────────────────────
+// Append-only record of sign-ins, account changes, admin/record access and file
+// downloads. A database trigger (see the migration) refuses UPDATE and DELETE,
+// so the trail cannot be altered through the application.
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  action    String
+  actor     String?  // Firebase uid or account id; null for anonymous events
+  method    String?
+  path      String?
+  status    Int?
+  ip        String?
+  detail    Json     @default("{}")
+
+  @@index([createdAt])
+  @@index([actor])
+  @@index([action])
 }

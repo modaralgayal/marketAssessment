@@ -27,7 +27,7 @@ export const sourcingInquirySchema = z.object({
   essential: optionalText,
   negotiable: optionalText,
   status: sourcingInquiryStatusSchema.default("DRAFT"),
-  attributes: z.record(z.unknown()).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type SourcingInquiryInput = z.infer<typeof sourcingInquirySchema>;

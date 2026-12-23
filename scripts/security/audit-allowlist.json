@@ -1,0 +1,21 @@
+{
+  "_comment": "Reviewed dependency exceptions for the audit gate. Every entry needs a reason. Remove an entry as soon as the upstream fix is adopted. The clean fix for the Prisma chain is Prisma 8 (major upgrade, not yet adopted; 7.10.1 is the newest 7.x and still in the advisory range).",
+  "packages": [
+    {
+      "name": "prisma",
+      "reason": "Prisma CLI 7.10.1 (newest 7.x) is in the advisory range for @prisma/config/effect/mysql2. The CLI only loads prisma.config.ts and runs migrations; it does not process untrusted input. mysql2 is unused (Postgres only). Clears with Prisma 8."
+    },
+    {
+      "name": "@prisma/config",
+      "reason": "Transitive of the Prisma CLI; see 'prisma'."
+    },
+    {
+      "name": "effect",
+      "reason": "Transitive of @prisma/config; ReDoS path (Schema.TemplateLiteral) is not used by the CLI. See 'prisma'."
+    },
+    {
+      "name": "mysql2",
+      "reason": "Transitive of the Prisma CLI (dialect-agnostic bundle). The app and CLI use PostgreSQL only; the advisory concerns MySQL NO_BACKSLASH_ESCAPES. See 'prisma'."
+    }
+  ]
+}

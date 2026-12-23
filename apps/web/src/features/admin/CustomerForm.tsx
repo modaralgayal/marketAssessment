@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   customerSchema,
@@ -61,7 +61,7 @@ export default function CustomerForm() {
     watch,
     formState: { errors },
   } = useForm<CustomerInput>({
-    resolver: zodResolver(customerSchema),
+    resolver: zodResolver(customerSchema) as unknown as Resolver<CustomerInput>,
   });
 
   const otherCerts = watch("otherCerts");

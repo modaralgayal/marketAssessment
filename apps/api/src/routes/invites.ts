@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { webBaseUrl } from "../env.js";
+import { publicLimiter } from "../middleware/security.js";
 
 export const invitesRouter = Router();
 
@@ -28,7 +29,7 @@ function inviteLink(token: string, purpose?: string | null): string {
  * Public: validate a token for the SPA gate. Returns 200 { valid: true } for a
  * live (PENDING) token, otherwise 404 { valid: false, reason }.
  */
-invitesRouter.get("/validate", async (req, res, next) => {
+invitesRouter.get("/validate", publicLimiter(60, 15), async (req, res, next) => {
   try {
     const token = typeof req.query.token === "string" ? req.query.token : "";
     if (!token) return res.status(400).json({ valid: false, reason: "missing" });

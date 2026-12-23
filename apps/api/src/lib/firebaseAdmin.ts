@@ -74,3 +74,17 @@ export async function generateEmailVerificationLink(
 export async function deleteFirebaseUser(uid: string): Promise<void> {
   await adminAuth().deleteUser(uid);
 }
+
+/**
+ * Exchange a freshly-issued Firebase ID token for a session cookie (14 days).
+ * Firebase only accepts ID tokens issued in the last 5 minutes, so this must be
+ * called right after sign-in.
+ */
+export async function createSessionCookie(idToken: string, expiresInMs: number): Promise<string> {
+  return adminAuth().createSessionCookie(idToken, { expiresIn: expiresInMs });
+}
+
+/** Verify a session cookie; `checkRevoked` rejects sessions revoked server-side. */
+export async function verifySessionCookie(cookie: string): Promise<DecodedIdToken> {
+  return adminAuth().verifySessionCookie(cookie, true);
+}

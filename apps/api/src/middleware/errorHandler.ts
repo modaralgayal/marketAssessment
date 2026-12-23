@@ -8,6 +8,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   const origin = req.headers.origin;
   if (typeof origin === "string" && isOriginAllowed(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Vary", "Origin");
   }
   if (err instanceof ZodError) {

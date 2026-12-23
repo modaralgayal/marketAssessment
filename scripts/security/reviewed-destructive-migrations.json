@@ -1,0 +1,9 @@
+{
+  "_comment": "Migrations that contain destructive SQL (DROP/TRUNCATE/DELETE FROM) and were reviewed before release. Do not add a new migration here without reviewing its SQL first; prefer additive migrations. Each entry needs a reason.",
+  "migrations": [
+    { "name": "20260817000000_sync_framework_v2", "reason": "Framework v2 data sync; reviewed, already applied to all environments." },
+    { "name": "20260913010000_make_customer_submissionid_nullable", "reason": "Relaxes a constraint on Customer; reviewed, already applied." },
+    { "name": "20261025000100_add_manufacturer_file_kind_url", "reason": "Reviewed, already applied." },
+    { "name": "20261111000000_make_activity_accountid_nullable", "reason": "Relaxes a constraint on Activity; reviewed, already applied." }
+  ]
+}

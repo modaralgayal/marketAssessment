@@ -25,6 +25,8 @@ import { conversationsRouter } from "./routes/conversations.js";
 import { requireAdmin } from "./middleware/requireAdmin.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { isOriginAllowed } from "./lib/corsOrigin.js";
+import { sessionRouter } from "./routes/session.js";
+import { noStore, originGuard, globalLimiter } from "./middleware/security.js";
 
 export const app = express();
 
@@ -41,12 +43,17 @@ app.use(
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (isOriginAllowed(origin)) return cb(null, true);
-      cb(new Error("Not allowed by CORS"));
+      // Deny without an error: the browser simply gets no CORS grant, and the
+      // origin guard answers cross-site writes with a clean 403.
+      cb(null, isOriginAllowed(origin));
     },
+    credentials: true, // session cookie is sent cross-origin from the web app
   }),
 );
 app.use(express.json({ limit: "1mb" }));
+app.use("/api", noStore); // no API response is cacheable (accounts, files, PII)
+app.use("/api", originGuard); // reject cross-site writes and cookie-bearing writes without Origin
+app.use("/api", globalLimiter); // global 200 req / 15 min per IP (health excluded)
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -57,6 +64,7 @@ app.get("/api/admin/me", requireAdmin, (req, res) => {
   res.json({ email: req.admin!.email });
 });
 
+app.use("/api/auth/session", sessionRouter);
 app.use("/api/score", scoreRouter);
 app.use("/api/submissions", submissionsRouter);
 app.use("/api/submissions", matchesRouter);

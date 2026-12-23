@@ -50,14 +50,17 @@ web (static build served by Render `mea-web`)
   prod**. There is no separate dev/prod Firebase project.
 - Web config (`VITE_FIREBASE_*`) and the backend service account
   (`FIREBASE_SERVICE_ACCOUNT_B64` in `apps/api/.env`) both target it.
-- The backend verifies ID tokens via the Admin SDK (`verifyIdToken`).
+- The backend verifies the Firebase ID token once at sign-in (`verifyIdToken`), then issues an httpOnly
+  session cookie `mea_session` (`createSessionCookie`, 14 days). Every later request is authenticated by
+  `verifySessionCookie`. The browser never holds a bearer token. Production cookies are `Secure; SameSite=None`.
+  Third-party cookie blocking can affect embedded or cross-site use.
 
 ### Accounts are keyed by `firebaseUid`, NOT by email
 
 `requireAuth` resolves the signed-in user like this (`apps/api/src/middleware/requireAuth.ts`):
 
 ```ts
-const decoded = await verifyIdToken(token); // → { uid, email, ... }
+const decoded = await resolveFirebaseUser(req); // session cookie → { uid, email, ... }
 const account = await prisma.account.findUnique({ where: { firebaseUid: decoded.uid } });
 ```
 
@@ -93,6 +96,25 @@ APPLY=1 npx tsx scripts/fix-firebase-uids.ts
 The script uses the Admin SDK (the service-account key already in `.env`) to resolve
 each email's *current* Firebase UID, then updates only `Account.firebaseUid`. It
 never touches `email`, `role`, `status`, or related rows.
+
+## Database TLS (production)
+
+`apps/api/src/lib/databaseUrl.ts` applies one rule to both the API client (`prisma.ts`) and the Prisma CLI
+(`prisma.config.ts`, used by `db:deploy` in Render's preDeploy step):
+
+- Local hosts (`localhost`, `127.0.0.1`, `::1`, `db`) and any non-production run: URL unchanged.
+- Production, non-local host, no `sslmode`: `sslmode=require&uselibpqcompat=true` is added. This encrypts the
+  connection without certificate verification. The `uselibpqcompat` flag matters: without it `pg` verifies the
+  certificate against Node's default CAs, which can fail on managed providers.
+- `sslmode=disable`, `allow` or `prefer` on a non-local host in production: refused at boot.
+
+To verify the certificate, set `sslmode=verify-full&sslrootcert=/path/ca.pem` in the Render `DATABASE_URL`.
+
+## Migrations and Prisma version
+
+Prisma 7 (`prisma` / `@prisma/client` / `@prisma/adapter-pg` 7.x). The datasource URL is in
+`apps/api/prisma.config.ts`, not `schema.prisma`. Prisma 8 is not yet usable: the stable release is the CLI
+only, and the client exists only as pre-release builds. Revisit when a stable 8.x client and adapter are published.
 
 ## Environment files
 

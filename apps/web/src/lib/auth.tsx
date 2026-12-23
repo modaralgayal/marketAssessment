@@ -18,7 +18,37 @@ import {
 import { type FirebaseError } from "firebase/app";
 import { auth, googleProvider } from "./firebase";
 import { bootstrapAccount, fetchAccountMe } from "./api";
-import type { AccountDto } from "@mea/shared";
+import type { AccountDto, SessionUserDto } from "@mea/shared";
+
+const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+
+/** The signed-in user as the app sees it. Derived from the server session, so it
+ *  survives a page refresh even though Firebase itself is in-memory only. */
+export type SessionUser = SessionUserDto;
+
+/** Exchange a Firebase ID token for the httpOnly session cookie. */
+async function exchangeSession(u: User): Promise<SessionUser | null> {
+  const idToken = await u.getIdToken();
+  const res = await fetch(`${BASE}/api/auth/session`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as SessionUser;
+}
+
+/** Restore the signed-in user from the session cookie (used after a refresh). */
+async function fetchSession(): Promise<SessionUser | null> {
+  try {
+    const res = await fetch(`${BASE}/api/auth/session`, { credentials: "include" });
+    if (!res.ok) return null;
+    return (await res.json()) as SessionUser;
+  } catch {
+    return null;
+  }
+}
 
 /** Map a Firebase auth error code to a human-readable message. Keeps sign-in /
  *  sign-up feedback clear instead of surfacing raw Firebase strings. */
@@ -54,7 +84,7 @@ export function authErrorMessage(err: unknown): string {
 }
 
 interface AuthContextValue {
-  user: User | null;
+  user: SessionUser | null;
   loading: boolean;
   /** The self-service Account (buyer/manufacturer), or null if the user has
    *  signed in but not yet completed invite-based sign-up. */
@@ -90,22 +120,40 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<AccountDto | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
+    let cancelled = false;
+    const unsubscribe = onAuthStateChanged(auth, async (u) => {
+      // A Firebase user is present only right after an interactive sign-in. On a
+      // page refresh (in-memory persistence) there is none, so restore the session
+      // from the httpOnly cookie instead.
+      const next = u ? await exchangeSession(u).catch(() => null) : await fetchSession();
+      if (cancelled) return;
       // Set accountLoading in the SAME update as `user` so there is no render
       // where user is set but accountLoading is still false (which would let
       // RequireRole fall through to `!account → /signup` on a page refresh).
-      setAccountLoading(!!u);
+      setAccountLoading(!!next);
+      setUser(next);
+      setLoading(false);
     });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
+
+  /** Start the cookie session for a Firebase user and reflect it in state. */
+  const establishSession = async (u: User) => {
+    const s = await exchangeSession(u);
+    if (!s) throw new Error("Could not start your session. Please try again.");
+    setAccountLoading(true);
+    setUser(s);
+  };
 
   // Resolve the self-service Account whenever the Firebase user changes.
   useEffect(() => {
@@ -141,7 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const signIn = async () => {
-    await signInWithPopup(auth, googleProvider);
+    const cred = await signInWithPopup(auth, googleProvider);
+    await establishSession(cred.user);
   };
 
   const signInWithEmail = async (email: string, password: string) => {
@@ -150,11 +199,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // stored credential and makes an otherwise-correct login fail with
     // auth/invalid-credential. Trim email + password on both create and sign-in
     // so the stored and entered values are byte-identical regardless of entry.
-    await signInWithEmailAndPassword(auth, email.trim(), password.trim());
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password.trim());
+    await establishSession(cred.user);
   };
 
   const signUpWithEmail = async (email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password.trim());
+    await establishSession(cred.user);
     // Fire-and-forget: nudge verification. The account can still be created
     // immediately; the backend no longer blocks on email_verified.
     if (cred.user) {
@@ -174,6 +225,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     setAccount(null);
+    // Revoke the server session first so the cookie cannot restore it on reload.
+    try {
+      await fetch(`${BASE}/api/auth/session`, { method: "DELETE", credentials: "include" });
+    } catch {
+      /* best-effort: the cookie still expires in 14 days if the network fails */
+    }
+    setUser(null);
     await signOut(auth);
   };
 
@@ -195,23 +253,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const reauthenticate = async (password: string) => {
-    const u = auth.currentUser;
-    if (!u || !u.email) throw new Error("You must be signed in with email and password.");
-    const cred = EmailAuthProvider.credential(u.email, password);
-    await reauthenticateWithCredential(u, cred);
+    const email = user?.email;
+    if (!email) throw new Error("You must be signed in with email and password.");
+    const live = auth.currentUser;
+    if (live?.email === email) {
+      await reauthenticateWithCredential(live, EmailAuthProvider.credential(email, password));
+      return;
+    }
+    // After a page refresh there is no in-memory Firebase user: verify the password
+    // by signing in again, then rebind the session cookie to that fresh sign-in.
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    await establishSession(cred.user);
   };
 
   const changePassword = async (currentPassword: string, newPassword: string) => {
+    await reauthenticate(currentPassword);
     const u = auth.currentUser;
     if (!u) throw new Error("You must be signed in.");
-    await reauthenticate(currentPassword);
     await updatePassword(u, newPassword);
   };
 
   const changeEmail = async (currentPassword: string, newEmail: string) => {
+    await reauthenticate(currentPassword);
     const u = auth.currentUser;
     if (!u) throw new Error("You must be signed in.");
-    await reauthenticate(currentPassword);
     await verifyBeforeUpdateEmail(u, newEmail);
   };
 

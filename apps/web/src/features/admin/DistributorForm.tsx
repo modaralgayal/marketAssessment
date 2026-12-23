@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { distributorSchema, type DistributorInput, type DataTierTemplate, type DataTierField } from "@mea/shared";
 import { fetchDistributor, createDistributor, updateDistributor, fetchDataTierTemplate } from "../../lib/api";
@@ -27,7 +27,7 @@ export default function DistributorForm() {
     watch,
     formState: { errors },
   } = useForm<DistributorInput>({
-    resolver: zodResolver(distributorSchema),
+    resolver: zodResolver(distributorSchema) as unknown as Resolver<DistributorInput>,
   });
 
   // Load tier template and existing distributor data

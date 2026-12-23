@@ -54,8 +54,17 @@ function renderAuth() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fb.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: "u1" } });
-  fb.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: "u1" } });
+  // Firebase user with an ID token: sign-in exchanges it for the session cookie.
+  const fbUser = { uid: "u1", email: "x@y.co", getIdToken: vi.fn().mockResolvedValue("id-token") };
+  fb.createUserWithEmailAndPassword.mockResolvedValue({ user: fbUser });
+  fb.signInWithEmailAndPassword.mockResolvedValue({ user: fbUser });
+  // POST /api/auth/session → session user; GET /api/accounts/me etc. are not
+  // the subject of these tests, so a generic OK response is enough.
+  (globalThis as unknown as { fetch: unknown }).fetch = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ email: "x@y.co", emailVerified: true }),
+  });
 });
 
 describe("auth: input trimming (invalid-credential regression)", () => {
@@ -98,5 +107,35 @@ describe("auth: input trimming (invalid-credential regression)", () => {
     const [, email, password] = fb.signInWithEmailAndPassword.mock.calls[0]!;
     expect(email).toBe("clean@x.co");
     expect(password).toBe("cleanpass");
+  });
+});
+
+describe("auth: httpOnly session cookie exchange", () => {
+  it("sign-in exchanges the ID token at POST /api/auth/session with credentials", async () => {
+    const { result } = renderAuth();
+
+    await act(async () => {
+      await result.current.signInWithEmail("clean@x.co", "cleanpass");
+    });
+
+    const fetchMock = (globalThis as unknown as { fetch: ReturnType<typeof vi.fn> }).fetch;
+    const [url, init] = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/api/auth/session")) as [string, RequestInit];
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(init.body as string)).toEqual({ idToken: "id-token" });
+    expect(url).toContain("/api/auth/session");
+  });
+
+  it("logout revokes the server session with DELETE and credentials", async () => {
+    const { result } = renderAuth();
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    const fetchMock = (globalThis as unknown as { fetch: ReturnType<typeof vi.fn> }).fetch;
+    const del = fetchMock.mock.calls.find(([u, i]) => String(u).endsWith("/api/auth/session") && (i as RequestInit).method === "DELETE");
+    expect(del).toBeDefined();
+    expect((del![1] as RequestInit).credentials).toBe("include");
   });
 });

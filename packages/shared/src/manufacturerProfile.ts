@@ -88,7 +88,7 @@ export const manufacturerProfileSchema = z.object({
   branding: optionalText, // "brandLed" | "shared" | "tradeSupport" | "priceLed"
   privateLabel: optionalText, // "yes" | "no" | "considering"
   certs: z.array(z.string().trim().min(1).max(100)).default([]), // Halal | BRCGS | IFS | FSSC | ISO | HACCP | Organic | Other | None
-  catalogueCoverage: z.record(z.boolean()).optional(), // { products, prices, ... }
+  catalogueCoverage: z.record(z.string(), z.boolean()).optional(), // { products, prices, ... }
 
   // Public profile (visible to buyers on the marketplace + profile page)
   publicDescription: optionalText,

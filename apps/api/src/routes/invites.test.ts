@@ -7,19 +7,21 @@ const ADMIN_EMAIL = "modarag36@gmail.com";
 const ADMIN_TOKEN = "admin-invite-token";
 
 vi.mock("../lib/firebaseAdmin.js", () => ({
-  verifyIdToken: vi.fn(async (token: string) => {
+  verifySessionCookie: vi.fn(async (token: string) => {
     if (token === ADMIN_TOKEN) {
       return { uid: "admin-invite-uid", email: ADMIN_EMAIL, email_verified: true };
     }
     throw new Error("invalid token");
   }),
   adminAuth: vi.fn(),
+  verifyIdToken: vi.fn(),
+  createSessionCookie: vi.fn(),
 }));
 
 import { app } from "../index.js";
 import { prisma } from "../prisma.js";
 
-const auth = { Authorization: `Bearer ${ADMIN_TOKEN}` };
+const auth = { Cookie: `mea_session=${ADMIN_TOKEN}`, Origin: "http://localhost:5173" };
 const createdIds: string[] = [];
 
 afterAll(async () => {

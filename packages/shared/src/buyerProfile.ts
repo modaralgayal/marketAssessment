@@ -34,7 +34,7 @@ export const buyerProfileSchema = z.object({
   vehicles: optionalText,
   vehicleArrangement: optionalText,
   channels: z.array(z.string().trim().min(1).max(200)).default([]),
-  channelPercentages: z.record(z.coerce.number()).optional(),
+  channelPercentages: z.record(z.string(), z.coerce.number()).optional(),
   channelBasis: optionalText,
   salesPoints: z.number().int().nonnegative().nullable().optional(),
   salesReachMode: optionalText,
@@ -60,7 +60,7 @@ export const buyerProfileSchema = z.object({
   retailProductType: optionalText,
   retailDelivery: optionalText,
   // Catch-all for deep conditional fields
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
   // Public profile (visible to manufacturers when messaging / on profile page)
   publicDescription: optionalText,
   // Decision-maker contact
