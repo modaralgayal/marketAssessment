@@ -1,10 +1,14 @@
 import { describe, it, expect, afterAll, vi } from "vitest";
 import request from "supertest";
 
-// Admin auth is email-allowlist based (requireAdmin). Stub Firebase so a known
-// token resolves to an allowlisted, verified admin email.
-const ADMIN_EMAIL = "modarag36@gmail.com";
-const ADMIN_TOKEN = "admin-invite-token";
+// Admin auth is email-allowlist based (requireAdmin). The allowlist is set here,
+// before the app loads, so the test does not depend on a developer's local .env
+// (CI has none). Firebase is stubbed so a known session resolves to that admin.
+const { ADMIN_EMAIL, ADMIN_TOKEN } = vi.hoisted(() => {
+  const email = "admin-invite-test@example.com";
+  process.env.ADMIN_EMAILS = email;
+  return { ADMIN_EMAIL: email, ADMIN_TOKEN: "admin-invite-token" };
+});
 
 vi.mock("../lib/firebaseAdmin.js", () => ({
   verifySessionCookie: vi.fn(async (token: string) => {
