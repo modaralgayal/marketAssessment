@@ -5,6 +5,9 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { COUNTRIES } from "../../lib/countries";
+import { CatalogueReferencePicker } from "./opportunity/CatalogueReferencePicker";
+import { TermsAttachments } from "./opportunity/TermsAttachments";
+import { CARD_STATUS_OPTIONS, OPP_CHANNELS, PARTNER_TYPES, statusToLabel, type CardStatusLabel } from "./opportunityCardOptions";
 import {
   fetchManufacturerProfile,
   uploadOpportunityCardAsset,
@@ -17,50 +20,7 @@ import {
   type OpportunityAsset,
   type OpportunityCardDto,
   type OpportunityRef,
-  type OpportunityStatus,
 } from "../../lib/api";
-
-const PARTNER_TYPES = [
-  "Distributor / importer",
-  "Retailer",
-  "Wholesaler",
-  "Foodservice partner",
-  "Private-label buyer",
-  "Industrial buyer",
-  "Other",
-];
-
-const OPP_CHANNELS = [
-  "Modern retail / supermarkets",
-  "Traditional retail",
-  "Wholesale",
-  "HoReCa / foodservice",
-  "Ecommerce",
-  "Industrial / ingredients",
-];
-
-const CARD_STATUS_OPTIONS = [
-  "Draft",
-  "Internal review",
-  "Publish",
-  "Pause",
-];
-
-/** The status labels the editor exposes — these match the shared schema's `status` enum.
- *  "Delete" is a separate destructive action, not a persisted status. */
-type CardStatusLabel =
-  | "Draft"
-  | "Internal review"
-  | "Publish"
-  | "Pause";
-
-/** Map the internal enum back to the editor's status label. */
-function statusToLabel(status?: OpportunityStatus): CardStatusLabel {
-  if (status === "POSTED") return "Publish";
-  if (status === "IN_REVIEW") return "Internal review";
-  if (status === "PAUSED") return "Pause";
-  return "Draft";
-}
 
 interface Props {
   initial?: OpportunityCardDto;
@@ -146,6 +106,24 @@ export default function OpportunityCardEditor({ initial, noun, onSaved, onCancel
       setError(e instanceof Error ? e.message : "Failed to add link.");
     } finally {
       setBusy(false);
+    }
+  };
+  const handlePickPdf = async (file: File) => {
+    if (isEdit) await attachPdfLive(file);
+    else setPendingPdf((p) => [...p, file]);
+  };
+  const handleAddLink = async () => {
+    if (isEdit) {
+      await attachLinkLive();
+      return;
+    }
+    if (!linkUrl.trim()) return;
+    try {
+      new URL(linkUrl.trim());
+      setPendingLinks((p) => [...p, { url: linkUrl.trim() }]);
+      setLinkUrl("");
+    } catch {
+      setError("Enter a complete http:// or https:// link.");
     }
   };
   const removeAsset = async (idx: number) => {
@@ -317,48 +295,7 @@ export default function OpportunityCardEditor({ initial, noun, onSaved, onCancel
         </div>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-brand-line bg-brand-bg-alt/40 p-4">
-        <p className="text-sm font-semibold text-brand-ink">
-          Catalogue / product reference <span className="text-brand-teal">*</span>
-        </p>
-        <p className="text-xs text-brand-muted">
-          Choose at least one PDF or link already attached to your manufacturer profile.
-        </p>
-        {profileFiles.length === 0 ? (
-          <div className="space-y-2">
-            <p className="text-sm text-brand-muted">
-              Attach a catalogue in Products &amp; Operations before saving this card.
-            </p>
-            {onGoToCatalogue && (
-              <Button type="button" variant="outline" size="sm" onClick={onGoToCatalogue}>
-                Go to catalogue →
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {profileFiles.map((f) => (
-              <label
-                key={f.id}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-brand-line bg-white px-3 py-2 text-sm text-brand-ink"
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedSources.includes(f.id)}
-                  onChange={() => toggleSource(f.id)}
-                  className="mt-0.5 accent-brand-teal"
-                />
-                <span className="min-w-0">
-                  <span className="block truncate">{f.originalName}</span>
-                  <span className="text-[11px] uppercase tracking-wide text-brand-muted">
-                    {f.kind === "link" ? "Catalogue link" : "PDF attachment"}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      <CatalogueReferencePicker files={profileFiles} selected={selectedSources} onToggle={toggleSource} onGoToCatalogue={onGoToCatalogue} />
 
       <div className="space-y-4 rounded-2xl border border-brand-line bg-brand-bg-alt/40 p-4">
         <div>
@@ -395,108 +332,20 @@ export default function OpportunityCardEditor({ initial, noun, onSaved, onCancel
         </div>
 
         <div className="space-y-2 border-t border-brand-line pt-4">
-          <Label>Opportunity-specific price list / terms <span className="text-[11px] font-normal text-brand-muted">(PDF or link)</span></Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-lg border border-brand-line bg-white px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-brand-bg-alt">
-              {busy ? "Uploading…" : "↑ Attach a PDF"}
-              <input
-                type="file"
-                accept=".pdf,application/pdf"
-                className="hidden"
-                disabled={busy}
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  if (isEdit) await attachPdfLive(f);
-                  else setPendingPdf((p) => [...p, f]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <div className="flex items-center gap-1">
-              <input
-                value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://… price list or commercial terms"
-                className="h-9 w-64 rounded-lg border border-brand-line bg-white px-2 text-sm text-brand-ink outline-none focus:border-brand-teal"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!linkUrl.trim() || busy}
-                onClick={async () => {
-                  if (isEdit) await attachLinkLive();
-                  else if (linkUrl.trim()) {
-                    try {
-                      new URL(linkUrl.trim());
-                      setPendingLinks((p) => [...p, { url: linkUrl.trim() }]);
-                      setLinkUrl("");
-                    } catch {
-                      setError("Enter a complete http:// or https:// link.");
-                    }
-                  }
-                }}
-              >
-                Add link
-              </Button>
-            </div>
-          </div>
-          {(assets.length > 0 || pendingPdf.length > 0 || pendingLinks.length > 0) && (
-            <ul className="divide-y divide-brand-line rounded-lg border border-brand-line">
-              {assets.map((a, i) => (
-                <li key={`a-${i}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate text-brand-ink">{a.name}</p>
-                    <p className="text-[11px] uppercase tracking-wide text-brand-muted">
-                      {a.kind === "link" ? "Terms link" : "PDF attachment"}
-                    </p>
-                  </div>
-                  <button
-                    className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-                    disabled={busy}
-                    onClick={() => removeAsset(i)}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-              {!isEdit &&
-                pendingPdf.map((f, i) => (
-                  <li key={`p-${i}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <div className="min-w-0">
-                      <p className="truncate text-brand-ink">{f.name}</p>
-                      <p className="text-[11px] uppercase tracking-wide text-brand-muted">PDF attachment (saved with card)</p>
-                    </div>
-                    <button
-                      className="text-xs font-medium text-red-600 hover:underline"
-                      onClick={() => setPendingPdf((p) => p.filter((_, j) => j !== i))}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              {!isEdit &&
-                pendingLinks.map((l, i) => (
-                  <li key={`l-${i}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <div className="min-w-0">
-                      <p className="truncate text-brand-ink">{l.url}</p>
-                      <p className="text-[11px] uppercase tracking-wide text-brand-muted">Terms link (saved with card)</p>
-                    </div>
-                    <button
-                      className="text-xs font-medium text-red-600 hover:underline"
-                      onClick={() => setPendingLinks((p) => p.filter((_, j) => j !== i))}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          )}
-          {!isEdit && (
-            <p className="text-[11px] text-brand-muted">
-              Files and links are uploaded and attached when you save the card.
-            </p>
-          )}
+          <TermsAttachments
+            isEdit={isEdit}
+            busy={busy}
+            assets={assets}
+            pendingPdf={pendingPdf}
+            pendingLinks={pendingLinks}
+            linkUrl={linkUrl}
+            onLinkUrlChange={setLinkUrl}
+            onPickPdf={handlePickPdf}
+            onAddLink={handleAddLink}
+            onRemoveAsset={removeAsset}
+            onRemovePendingPdf={(i) => setPendingPdf((p) => p.filter((_, j) => j !== i))}
+            onRemovePendingLink={(i) => setPendingLinks((p) => p.filter((_, j) => j !== i))}
+          />
         </div>
       </div>
 
