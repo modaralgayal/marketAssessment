@@ -64,3 +64,46 @@
 .tl .site-nav--over-hero .mobile-nav .button {
   color: #fff;
 }
+
+/* The Solutions dropdown is a white panel, so its links use ink even over the
+   hero. Placed after the hero rules above so it wins on hover too. */
+.tl .site-nav--over-hero .solutions-menu a,
+.tl .site-nav--over-hero .solutions-menu a:hover,
+.tl .site-nav--over-hero .solutions-menu a:focus-visible,
+.tl .site-nav--over-hero .solutions-menu a[aria-current="page"] {
+  color: #171A24;
+}
+.tl .site-nav--over-hero .solutions-menu a:hover,
+.tl .site-nav--over-hero .solutions-menu a:focus-visible,
+.tl .site-nav--over-hero .solutions-menu a[aria-current="page"] {
+  color: #3047D7;
+}
+
+/* Phase 3: modern marketing look. Stays inside the Tradelomacy brand kit:
+   the cobalt / ink / periwinkle tokens, Segoe UI with Arial fallback, and no
+   gradients or shadows. */
+
+/* One card language: 8px radius, hairline border, cobalt border on hover.
+   Shadows removed, per the brand kit. */
+.tl .trade-option,
+.tl .solution {
+  border-radius: 8px;
+}
+.tl .trade-option:hover {
+  box-shadow: none;
+}
+.tl .solution {
+  transition: border-color .18s;
+}
+.tl .solution:hover {
+  border-color: var(--cobalt);
+}
+
+/* The hero heading and lead fade in on load. Skip the animation when the
+   visitor asks for reduced motion; the text is shown at once. */
+@media (prefers-reduced-motion: reduce) {
+  .tl .hero-background h1,
+  .tl .hero-background .hero-copy>p:not(.eyebrow) {
+    animation: none;
+  }
+}
