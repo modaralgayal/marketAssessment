@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm, type Resolver } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { distributorSchema, type DistributorInput, type DataTierTemplate, type DataTierField } from "@mea/shared";
+import { distributorSchema, type DistributorInput, type DataTierField } from "@mea/shared";
 import { fetchDistributor, createDistributor, updateDistributor, fetchDataTierTemplate } from "../../lib/api";
 import { getSheetsToken, preloadGis } from "../../lib/googleSheets";
 import AdminLayout from "./AdminLayout";
@@ -11,10 +12,8 @@ export default function DistributorForm() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tierTemplate, setTierTemplate] = useState<DataTierTemplate | null>(null);
   const [customFields, setCustomFields] = useState<Array<{ key: string; value: string; tier: number }>>([]);
   const googleTokenRef = useRef<string | undefined>(undefined);
   const formRef = useRef<HTMLFormElement>(null);
@@ -30,39 +29,50 @@ export default function DistributorForm() {
     resolver: zodResolver(distributorSchema) as unknown as Resolver<DistributorInput>,
   });
 
-  // Load tier template and existing distributor data
+  // Tier template and (in edit mode) the existing distributor, via the query cache.
+  const templateQuery = useQuery({
+    queryKey: ["data-tier-template"],
+    queryFn: fetchDataTierTemplate,
+    staleTime: Infinity,
+  });
+  const distributorQuery = useQuery({
+    queryKey: ["distributor", id],
+    queryFn: () => fetchDistributor(id!),
+    enabled: isEdit && !!id,
+  });
+  const tierTemplate = templateQuery.data ?? null;
+  const loading = templateQuery.isPending || (isEdit && distributorQuery.isPending);
+  const loadError = templateQuery.isError || distributorQuery.isError ? "Failed to load data" : null;
+
+  // Seed the form once per loaded distributor, after the tier template is known.
+  const seededRef = useRef<string | null>(null);
   useEffect(() => {
-    Promise.all([
-      fetchDataTierTemplate(),
-      isEdit && id ? fetchDistributor(id) : Promise.resolve(null),
-    ])
-      .then(([template, distributor]) => {
-        setTierTemplate(template);
+    const distributor = distributorQuery.data;
+    const template = templateQuery.data;
+    if (!distributor || !template || seededRef.current === distributor.id) return;
+    seededRef.current = distributor.id;
+    reset(distributor);
 
-        if (distributor) {
-          reset(distributor);
+    // Load existing attributes into custom fields if they have values not in the template
+    const templateKeys = new Set([
+      ...template.tier1.fields.map((f: DataTierField) => f.key),
+      ...template.tier2.fields.map((f: DataTierField) => f.key),
+      ...template.tier3.fields.map((f: DataTierField) => f.key),
+    ]);
+    const customTierMap = (distributor.attributes?.["_customFieldTiers"] ?? {}) as Record<string, number>;
+    const extra: Array<{ key: string; value: string; tier: number }> = [];
+    for (const [k, v] of Object.entries(distributor.attributes ?? {})) {
+      if (k === "_customFieldTiers") continue;
+      if (!templateKeys.has(k) && typeof v === "string") {
+        extra.push({ key: k, value: v, tier: customTierMap[k] ?? 3 });
+      }
+    }
+    if (extra.length > 0) setCustomFields(extra);
+  }, [distributorQuery.data, templateQuery.data, reset]);
 
-          // Load existing attributes into custom fields if they have values not in the template
-          const templateKeys = new Set([
-            ...template.tier1.fields.map((f: DataTierField) => f.key),
-            ...template.tier2.fields.map((f: DataTierField) => f.key),
-            ...template.tier3.fields.map((f: DataTierField) => f.key),
-          ]);
-          const customTierMap = (distributor.attributes?.["_customFieldTiers"] ?? {}) as Record<string, number>;
-          const extra: Array<{ key: string; value: string; tier: number }> = [];
-          for (const [k, v] of Object.entries(distributor.attributes ?? {})) {
-            if (k === "_customFieldTiers") continue;
-            if (!templateKeys.has(k) && typeof v === "string") {
-              extra.push({ key: k, value: v, tier: customTierMap[k] ?? 3 });
-            }
-          }
-          if (extra.length > 0) setCustomFields(extra);
-        }
-      })
-      .catch(() => setError("Failed to load data"))
-      .finally(() => setLoading(false));
+  useEffect(() => {
     preloadGis();
-  }, [id, isEdit, reset]);
+  }, []);
 
   // Watch attributes for dynamic rendering
   const attributes = watch("attributes") ?? {};
@@ -440,7 +450,7 @@ export default function DistributorForm() {
           </button>
         </div>
 
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {(error ?? loadError) && <p className="mt-4 text-sm text-red-600">{error ?? loadError}</p>}
 
         <div className="mt-6 flex items-center gap-3">
           <button

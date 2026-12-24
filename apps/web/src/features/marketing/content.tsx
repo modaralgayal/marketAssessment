@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -90,20 +91,12 @@ export function loadProject(): Promise<Project> {
 }
 
 export function useProject(): { project: Project | null; loading: boolean; error: Error | null } {
-  const [project, setProject] = useState<Project | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadProject()
-      .then((p) => alive && setProject(p))
-      .catch((e) => alive && setError(e as Error))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return { project, loading, error };
+  const q = useQuery({ queryKey: ["marketing-project"], queryFn: loadProject, staleTime: Infinity, retry: false });
+  return {
+    project: q.data ?? null,
+    loading: q.isPending && !q.isError,
+    error: q.error instanceof Error ? q.error : null,
+  };
 }
 
 /* ------------------------------------------------------------------ *

@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { useForm, type FieldErrors, type Resolver } from "react-hook-form";
+import { clearDraft, loadDraft, saveDraft } from "./draft";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   submissionSchema,
@@ -102,49 +104,55 @@ const tabClass = (active: boolean) =>
       : "border border-brand-line text-brand-ink hover:border-brand-teal hover:text-brand-teal"
   }`;
 
+/** True when a draft holds no user answers (only the empty defaults). */
+function isBlankDraft(values: Record<string, unknown>, consent: boolean, linkUrl: string): boolean {
+  if (consent || linkUrl.trim() !== "") return false;
+  return Object.values(values).every(
+    (v) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0),
+  );
+}
+
+const defaultFormValues = {
+  otherCerts: [],
+  salesChannels: [],
+  currentGccMarkets: [],
+  gccCurrentlyActive: undefined,
+} as unknown as SubmissionInput;
+
 export default function FormPage({ standalone = false }: { standalone?: boolean }) {
   const {
     register,
     control,
     watch,
+    getValues,
+    reset,
     handleSubmit,
     formState: { errors },
   } = useForm<SubmissionInput>({
     resolver: zodResolver(submissionSchema) as unknown as Resolver<SubmissionInput>,
     shouldFocusError: false,
-    defaultValues: {
-      otherCerts: [],
-      salesChannels: [],
-      currentGccMarkets: [],
-      gccCurrentlyActive: undefined,
-    },
+    defaultValues: defaultFormValues,
   });
 
   const [params] = useSearchParams();
   const inviteToken = params.get("invite") ?? "";
-  const [gate, setGate] = useState<"loading" | "open" | "denied">("loading");
-  const [mode, setMode] = useState<FormMode>("assessment");
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!inviteToken) {
-      setGate("denied");
-      return;
-    }
-    validateInvite(inviteToken)
-      .then((r) => {
-        if (!cancelled) {
-          setMode(r.valid && r.purpose === "ONBOARDING" ? "onboarding" : "assessment");
-          setGate(r.valid ? "open" : "denied");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setGate("denied");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [inviteToken]);
+  // Invite gate: one validation per token, cached by the query client.
+  const inviteQuery = useQuery({
+    queryKey: ["invite-validation", inviteToken],
+    queryFn: () => validateInvite(inviteToken),
+    enabled: !!inviteToken,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const gate: "loading" | "open" | "denied" = !inviteToken
+    ? "denied"
+    : inviteQuery.isPending
+      ? "loading"
+      : inviteQuery.data?.valid
+        ? "open"
+        : "denied";
+  const mode: FormMode =
+    inviteQuery.data?.valid && inviteQuery.data.purpose === "ONBOARDING" ? "onboarding" : "assessment";
 
   const consentRef = useRef<HTMLLabelElement>(null);
 
@@ -158,6 +166,54 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
   const [blockReasons, setBlockReasons] = useState<string[]>([]);
   const [catalogueMode, setCatalogueMode] = useState<"file" | "link">("file");
   const [linkUrl, setLinkUrl] = useState("");
+  const [draftRestoredAt, setDraftRestoredAt] = useState<string | null>(null);
+
+  // Restore an unsent draft once per invite. Runs before the user can edit,
+  // so the restored values are never overwritten by the defaults.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || !inviteToken) return;
+    restoredRef.current = true;
+    const draft = loadDraft(inviteToken);
+    if (!draft) return;
+    reset({ ...defaultFormValues, ...(draft.values as Partial<SubmissionInput>) });
+    setConsent(draft.consent);
+    setCatalogueMode(draft.catalogueMode);
+    setLinkUrl(draft.linkUrl);
+    setDraftRestoredAt(draft.savedAt || new Date().toISOString());
+  }, [inviteToken, reset]);
+
+  // Persist text answers whenever a field or a side control changes. Runs after
+  // the restore effect above, so it never saves over a draft before it is loaded.
+  // Files are intentionally excluded.
+  useEffect(() => {
+    const save = () => {
+      const values = getValues() as Record<string, unknown>;
+      // A pristine form has nothing worth restoring, so keep storage clean.
+      if (isBlankDraft(values, consent, linkUrl)) {
+        clearDraft(inviteToken);
+        return;
+      }
+      saveDraft(inviteToken, { values, consent, catalogueMode, linkUrl });
+    };
+    const sub = watch(save);
+    save();
+    return () => sub.unsubscribe();
+  }, [watch, getValues, inviteToken, consent, catalogueMode, linkUrl]);
+
+  const discardDraft = () => {
+    clearDraft(inviteToken);
+    // RHF leaves DOM inputs alone when a reset value is undefined, so blank
+    // every current answer explicitly.
+    const blanked = Object.fromEntries(
+      Object.entries(getValues()).map(([k, v]) => [k, Array.isArray(v) ? [] : typeof v === "string" ? "" : undefined]),
+    );
+    reset({ ...blanked, ...defaultFormValues } as SubmissionInput);
+    setConsent(false);
+    setCatalogueMode("file");
+    setLinkUrl("");
+    setDraftRestoredAt(null);
+  };
 
   /**
    * Scrolls to the uppermost field that failed validation and, if it contains a
@@ -246,6 +302,7 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
       // One public endpoint handles both: the server routes onboarding invites
       // to the Potential Customers bucket and assessment invites to Submissions.
       await submitAssessment({ ...data, catalogueLink: link || undefined }, files, inviteToken);
+      clearDraft(inviteToken);
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (err) {
@@ -277,6 +334,14 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
         <CoverHeader mode={mode} />
 
         <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-6 px-8 py-8 pb-16 sm:px-16">
+          {draftRestoredAt && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-line bg-white px-4 py-3 text-sm text-brand-ink">
+              <span>We restored your unsent answers from this browser. Re-attach your catalogue file before submitting.</span>
+              <button type="button" onClick={discardDraft} className="text-xs font-semibold text-brand-teal underline">
+                Discard draft
+              </button>
+            </div>
+          )}
           {/* ── 1. Company Profile ── */}
           <Section num={1} title="Company Profile" sub="Basic information about your business">
             <div className="grid grid-cols-1 gap-x-7 sm:grid-cols-2">

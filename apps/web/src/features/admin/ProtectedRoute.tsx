@@ -1,38 +1,25 @@
-import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useAuth } from "../../lib/auth";
-
-const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+import { checkAdminAccess } from "../../lib/api";
 
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  const [checking, setChecking] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Identity travels in the httpOnly session cookie, not a JS-held token.
+  // Only ask the server when someone is signed in; re-check per signed-in user.
+  const admin = useQuery({
+    queryKey: ["admin-access", user?.email ?? null],
+    queryFn: checkAdminAccess,
+    enabled: !!user,
+    retry: false,
+    staleTime: 60_000,
+  });
 
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        // Identity travels in the httpOnly session cookie, not a JS-held token.
-        const res = await fetch(`${BASE}/api/admin/me`, { credentials: "include" });
-        if (!cancelled) setIsAdmin(res.ok);
-      } catch {
-        if (!cancelled) setIsAdmin(false);
-      } finally {
-        if (!cancelled) setChecking(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  if (loading || (user && checking)) {
+  if (loading || (user && admin.isPending)) {
     return <div className="p-16 text-center text-sm text-brand-muted">Loading…</div>;
   }
-  if (!user || !isAdmin) {
+  if (!user || admin.data !== true) {
     return <Navigate to="/admin/login" replace />;
   }
   return <>{children}</>;

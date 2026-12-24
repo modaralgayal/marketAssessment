@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ProtectedRoute from "./ProtectedRoute";
 
 /**
@@ -27,16 +28,19 @@ vi.mock("../../lib/auth", () => ({
 }));
 
 function renderAdminRoute(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={["/admin"]}>
-      <Routes>
-        <Route
-          path="/admin"
-          element={<ProtectedRoute>{children}</ProtectedRoute>}
-        />
-        <Route path="/admin/login" element={<div>LOGIN PAGE</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/admin"]}>
+        <Routes>
+          <Route
+            path="/admin"
+            element={<ProtectedRoute>{children}</ProtectedRoute>}
+          />
+          <Route path="/admin/login" element={<div>LOGIN PAGE</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

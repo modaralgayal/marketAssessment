@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useClickOutside } from "../../lib/useClickOutside";
 import type { ChangeEvent } from "react";
 import { countryOptions, COUNTRIES, EXPORT_CODES } from "./content";
 
@@ -137,6 +138,7 @@ export function CountryMultiSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setOpen(false), []);
   const opts = useMemo(() => countryOptions(exportOnly), [exportOnly]);
   const q = query.trim().toLowerCase();
   const visible = q ? opts.filter((c) => c.label.toLowerCase().includes(q)) : opts;
@@ -145,14 +147,7 @@ export function CountryMultiSelect({
     .filter(Boolean) as { code: string; label: string }[];
 
   // Close the dropdown when clicking outside the component.
-  useEffect(() => {
-    if (!open) return;
-    function onDocMouseDown(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDocMouseDown);
-    return () => document.removeEventListener("mousedown", onDocMouseDown);
-  }, [open]);
+  useClickOutside(containerRef, open, closeMenu);
 
   function toggle(code: string) {
     onChange(value.includes(code) ? value.filter((v) => v !== code) : [...value, code]);

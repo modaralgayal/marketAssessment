@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -49,7 +50,6 @@ export default function CustomerForm() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,57 +69,61 @@ export default function CustomerForm() {
   const annualRevenue = watch("annualRevenue");
   const targetMarketPotential = watch("targetMarketPotential");
 
-  // Load existing customer data
+  // Existing customer, loaded through the query cache.
+  const customerQuery = useQuery({
+    queryKey: ["customer", id],
+    queryFn: () => fetchCustomer(id!),
+    enabled: isEdit && !!id,
+  });
+  const loading = isEdit && customerQuery.isPending;
+  const loadError = customerQuery.isError ? "Failed to load customer" : null;
+
+  // Seed the form once per loaded record. Refetches must not clobber edits.
+  const seededRef = useRef<string | null>(null);
   useEffect(() => {
-    if (isEdit && id) {
-      fetchCustomer(id)
-        .then((customer) => {
-          reset({
-            companyName: customer.companyName,
-            country: customer.country,
-            website: customer.website ?? undefined,
-            industryCategory: customer.industryCategory,
-            annualRevenue: customer.annualRevenue ?? undefined,
-            annualRevenueCustom: customer.annualRevenueCustom ?? undefined,
-            yearsInBusiness: customer.yearsInBusiness ?? undefined,
-            currentExportMarkets: customer.currentExportMarkets ?? undefined,
-            halalCert: customer.halalCert ?? undefined,
-            sfdaStatus: customer.sfdaStatus ?? undefined,
-            frozenStorage: customer.frozenStorage ?? undefined,
-            shelfLife: customer.shelfLife ?? undefined,
-            otherCerts: customer.otherCerts ?? [],
-            otherCertsCustom: customer.otherCertsCustom ?? undefined,
-            labelLanguages: customer.labelLanguages ?? undefined,
-            productAdaptability: customer.productAdaptability ?? undefined,
-            brandApproach: customer.brandApproach ?? undefined,
-            leadTimes: customer.leadTimes ?? undefined,
-            gccCurrentlyActive: customer.gccCurrentlyActive ?? undefined,
-            currentGccMarkets: customer.currentGccMarkets ?? [],
-            gccSituation: customer.gccSituation ?? undefined,
-            targetMarketPotential: customer.targetMarketPotential ?? undefined,
-            targetMarketPotentialOther: customer.targetMarketPotentialOther ?? undefined,
-            salesChannels: customer.salesChannels ?? [],
-            channelStrategy: customer.channelStrategy ?? undefined,
-            moq: customer.moq ?? undefined,
-            exportContact: customer.exportContact ?? undefined,
-            productionCapacity: customer.productionCapacity ?? undefined,
-            contactFullName: customer.contactFullName,
-            contactTitle: customer.contactTitle ?? undefined,
-            contactEmail: customer.contactEmail,
-            contactPhone: customer.contactPhone ?? undefined,
-            anythingElse: customer.anythingElse ?? undefined,
-            customerStatus: customer.customerStatus,
-            notes: customer.notes ?? undefined,
-            catalogueLink: customer.catalogueLink ?? undefined,
-            onboardingDate: customer.onboardingDate ? customer.onboardingDate.slice(0, 10) : undefined,
-          });
-        })
-        .catch(() => setError("Failed to load customer"))
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
-  }, [id, isEdit, reset]);
+    const customer = customerQuery.data;
+    if (!customer || seededRef.current === customer.id) return;
+    seededRef.current = customer.id;
+      reset({
+        companyName: customer.companyName,
+        country: customer.country,
+        website: customer.website ?? undefined,
+        industryCategory: customer.industryCategory,
+        annualRevenue: customer.annualRevenue ?? undefined,
+        annualRevenueCustom: customer.annualRevenueCustom ?? undefined,
+        yearsInBusiness: customer.yearsInBusiness ?? undefined,
+        currentExportMarkets: customer.currentExportMarkets ?? undefined,
+        halalCert: customer.halalCert ?? undefined,
+        sfdaStatus: customer.sfdaStatus ?? undefined,
+        frozenStorage: customer.frozenStorage ?? undefined,
+        shelfLife: customer.shelfLife ?? undefined,
+        otherCerts: customer.otherCerts ?? [],
+        otherCertsCustom: customer.otherCertsCustom ?? undefined,
+        labelLanguages: customer.labelLanguages ?? undefined,
+        productAdaptability: customer.productAdaptability ?? undefined,
+        brandApproach: customer.brandApproach ?? undefined,
+        leadTimes: customer.leadTimes ?? undefined,
+        gccCurrentlyActive: customer.gccCurrentlyActive ?? undefined,
+        currentGccMarkets: customer.currentGccMarkets ?? [],
+        gccSituation: customer.gccSituation ?? undefined,
+        targetMarketPotential: customer.targetMarketPotential ?? undefined,
+        targetMarketPotentialOther: customer.targetMarketPotentialOther ?? undefined,
+        salesChannels: customer.salesChannels ?? [],
+        channelStrategy: customer.channelStrategy ?? undefined,
+        moq: customer.moq ?? undefined,
+        exportContact: customer.exportContact ?? undefined,
+        productionCapacity: customer.productionCapacity ?? undefined,
+        contactFullName: customer.contactFullName,
+        contactTitle: customer.contactTitle ?? undefined,
+        contactEmail: customer.contactEmail,
+        contactPhone: customer.contactPhone ?? undefined,
+        anythingElse: customer.anythingElse ?? undefined,
+        customerStatus: customer.customerStatus,
+        notes: customer.notes ?? undefined,
+        catalogueLink: customer.catalogueLink ?? undefined,
+        onboardingDate: customer.onboardingDate ? customer.onboardingDate.slice(0, 10) : undefined,
+      });
+  }, [customerQuery.data, reset]);
 
   const onSubmit = async (data: CustomerInput) => {
     setSaving(true);
@@ -465,7 +469,7 @@ export default function CustomerForm() {
           </Field>
         </Section>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {(error ?? loadError) && <p className="text-sm text-red-600">{error ?? loadError}</p>}
 
         <div className="flex items-center gap-3">
           <button

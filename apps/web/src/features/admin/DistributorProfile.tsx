@@ -104,7 +104,12 @@ export default function DistributorProfile() {
   const [recalculating, setRecalculating] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [tierTemplate, setTierTemplate] = useState<DataTierTemplate | null>(null);
+  const { data: tierTemplateData } = useQuery<DataTierTemplate>({
+    queryKey: ["data-tier-template"],
+    queryFn: fetchDataTierTemplate,
+    staleTime: Infinity,
+  });
+  const tierTemplate = tierTemplateData ?? null;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["distributor", id],
@@ -113,9 +118,6 @@ export default function DistributorProfile() {
   });
 
   useEffect(() => {
-    fetchDataTierTemplate()
-      .then(setTierTemplate)
-      .catch(() => {});
     preloadGis();
   }, []);
 

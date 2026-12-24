@@ -17,38 +17,19 @@ import {
 } from "firebase/auth";
 import { type FirebaseError } from "firebase/app";
 import { auth, googleProvider } from "./firebase";
-import { bootstrapAccount, fetchAccountMe } from "./api";
+import { bootstrapAccount, endSession, exchangeSessionToken, fetchAccountMe, fetchSessionUser } from "./api";
 import type { AccountDto, SessionUserDto } from "@mea/shared";
-
-const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
 /** The signed-in user as the app sees it. Derived from the server session, so it
  *  survives a page refresh even though Firebase itself is in-memory only. */
 export type SessionUser = SessionUserDto;
 
-/** Exchange a Firebase ID token for the httpOnly session cookie. */
-async function exchangeSession(u: User): Promise<SessionUser | null> {
-  const idToken = await u.getIdToken();
-  const res = await fetch(`${BASE}/api/auth/session`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
-  });
-  if (!res.ok) return null;
-  return (await res.json()) as SessionUser;
-}
+/** Exchange this Firebase user's ID token for the session cookie. */
+const exchangeSession = async (u: User): Promise<SessionUser | null> =>
+  exchangeSessionToken(await u.getIdToken());
 
 /** Restore the signed-in user from the session cookie (used after a refresh). */
-async function fetchSession(): Promise<SessionUser | null> {
-  try {
-    const res = await fetch(`${BASE}/api/auth/session`, { credentials: "include" });
-    if (!res.ok) return null;
-    return (await res.json()) as SessionUser;
-  } catch {
-    return null;
-  }
-}
+const fetchSession = (): Promise<SessionUser | null> => fetchSessionUser();
 
 /** Map a Firebase auth error code to a human-readable message. Keeps sign-in /
  *  sign-up feedback clear instead of surfacing raw Firebase strings. */
@@ -227,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(null);
     // Revoke the server session first so the cookie cannot restore it on reload.
     try {
-      await fetch(`${BASE}/api/auth/session`, { method: "DELETE", credentials: "include" });
+      await endSession();
     } catch {
       /* best-effort: the cookie still expires in 14 days if the network fails */
     }

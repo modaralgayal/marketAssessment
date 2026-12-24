@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -109,20 +109,14 @@ export default function CustomerProfile() {
     enabled: !!id,
   });
 
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (data?.logoFileId) {
-      fetchCustomerFileUrl(data.logoFileId)
-        .then((r) => active && setLogoUrl(r.url))
-        .catch(() => active && setLogoUrl(null));
-    } else {
-      setLogoUrl(null);
-    }
-    return () => {
-      active = false;
-    };
-  }, [data?.logoFileId]);
+  // Signed logo URL, fetched only when the customer has a logo.
+  const { data: logoUrl = null } = useQuery({
+    queryKey: ["customer-logo", data?.logoFileId ?? null],
+    queryFn: () => fetchCustomerFileUrl(data!.logoFileId!).then((r) => r.url),
+    enabled: !!data?.logoFileId,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
 
   const handleDelete = async () => {
     if (!id || !data) return;

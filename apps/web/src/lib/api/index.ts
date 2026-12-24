@@ -15,3 +15,4 @@ export * from "./conversations";
 export * from "./activity";
 export * from "./errors";
 export * from "./_core";
+export * from "./session";

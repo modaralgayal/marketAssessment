@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import FormPage from "./FormPage";
 
 /**
@@ -27,9 +28,11 @@ vi.mock("../../lib/api", () => ({
 
 function renderForm() {
   return render(
-    <MemoryRouter initialEntries={["/assessment?invite=valid-token"]}>
-      <FormPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/assessment?invite=valid-token"]}>
+        <FormPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -183,5 +186,40 @@ describe("FormPage", () => {
     expect(payload.companyName).toBe("Nordic Berries Oy");
     expect(payload.contactEmail).toBe("test@example.com");
     expect(payload.gccCurrentlyActive).toBe(true);
+  });
+});
+
+describe("FormPage draft saving", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    api.validateInvite.mockResolvedValue({ valid: true, purpose: "ASSESSMENT" });
+  });
+
+  it("restores an unsent draft for the same invite and lets the user discard it", async () => {
+    window.localStorage.setItem(
+      "mea-assessment-draft:valid-token",
+      JSON.stringify({
+        values: { companyName: "Restored Berries Oy" },
+        consent: false,
+        catalogueMode: "file",
+        linkUrl: "",
+        savedAt: "2025-01-01T00:00:00.000Z",
+      }),
+    );
+    renderForm();
+    expect(await screen.findByRole("status", {}, { timeout: 3000 })).toBeTruthy();
+    expect((controlFor(/Company Name/) as HTMLInputElement).value).toBe("Restored Berries Oy");
+
+    fireEvent.click(screen.getByRole("button", { name: /discard draft/i }));
+    expect((controlFor(/Company Name/) as HTMLInputElement).value).toBe("");
+    expect(window.localStorage.getItem("mea-assessment-draft:valid-token")).toBeNull();
+  });
+
+  it("writes typed answers to the draft store for this invite", async () => {
+    renderForm();
+    await screen.findByText(/Company Name/, { selector: "span" });
+    fillText(/Company Name/, "Typed Oy");
+    const stored = JSON.parse(window.localStorage.getItem("mea-assessment-draft:valid-token") ?? "{}");
+    expect(stored.values.companyName).toBe("Typed Oy");
   });
 });
