@@ -6,7 +6,7 @@
 //
 // If you add a new shared field primitive, keep it dependency-free: it should only
 // depend on these UI atoms and `react`.
-import { type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Label } from "./label";
 import { Input } from "./input";
 
@@ -118,9 +118,10 @@ export function CheckboxGroup({
 }) {
   const toggle = (v: string) =>
     onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  const labelId = useId();
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
+    <div className="space-y-1.5" role="group" aria-labelledby={labelId}>
+      <Label id={labelId}>{label}</Label>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <label
@@ -154,9 +155,10 @@ export function RadioGroup({
   options: ReadonlyArray<{ value: string; label: string }>;
   required?: boolean;
 }) {
+  const labelId = useId();
   return (
-    <div className="space-y-2">
-      <Label>
+    <div className="space-y-2" role="group" aria-labelledby={labelId}>
+      <Label id={labelId}>
         {label}
         {required && <span className="text-brand-teal"> *</span>}
       </Label>

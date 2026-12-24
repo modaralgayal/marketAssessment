@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useClickOutside } from "../../lib/useClickOutside";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import {
@@ -169,9 +169,17 @@ export function SelectField<T extends FieldValues>({
   const [q, setQ] = useState("");
   const controlProps = useControlProps();
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
 
   useClickOutside(ref, open, closeMenu);
+  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && open) {
+      e.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
 
   const filtered = searchable
     ? options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()))
@@ -185,8 +193,9 @@ export function SelectField<T extends FieldValues>({
         const selected = options.find((o) => o.value === field.value);
         const hasValue = field.value !== undefined && field.value !== null && field.value !== "";
         return (
-          <div className="relative" ref={ref}>
+          <div className="relative" ref={ref} onKeyDown={onMenuKeyDown}>
             <button
+              ref={triggerRef}
               type="button"
               {...controlProps}
               aria-expanded={open}
@@ -258,9 +267,17 @@ export function MultiSelectDropdown<T extends FieldValues>({
   const [open, setOpen] = useState(false);
   const controlProps = useControlProps();
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
 
   useClickOutside(ref, open, closeMenu);
+  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && open) {
+      e.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
 
   return (
     <Controller
@@ -282,8 +299,9 @@ export function MultiSelectDropdown<T extends FieldValues>({
               ? labels.join(", ")
               : `${labels.slice(0, maxLabels).join(", ")} +${labels.length - maxLabels} more`;
         return (
-          <div className="relative" ref={ref}>
+          <div className="relative" ref={ref} onKeyDown={onMenuKeyDown}>
             <button
+              ref={triggerRef}
               type="button"
               {...controlProps}
               aria-expanded={open}

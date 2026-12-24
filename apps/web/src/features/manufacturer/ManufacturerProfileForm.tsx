@@ -435,8 +435,9 @@ export default function ManufacturerProfileForm() {
           options={CERT_PROFILE_OPTIONS}
         />
         {form.certs.includes("Other") && (
-          <Field label="Other certifications">
+          <Field label="Other certifications" id="field-otherCertsCustom">
             <Input
+              id="field-otherCertsCustom"
               value={form.otherCertsCustom ?? ""}
               onChange={(e) => set("otherCertsCustom", e.target.value || undefined)}
               placeholder="Please list any other certifications"
@@ -559,8 +560,9 @@ export default function ManufacturerProfileForm() {
             ]}
           />
           {form.exportContact === true && (
-            <Field label="Export contact details">
+            <Field label="Export contact details" id="field-exportContactDetails">
               <Textarea
+                id="field-exportContactDetails"
                 value={form.exportContactDetails ?? ""}
                 onChange={(e) => set("exportContactDetails", e.target.value || undefined)}
                 placeholder="Name, email and phone of the dedicated export contact."
