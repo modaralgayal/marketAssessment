@@ -81,6 +81,49 @@ scoped = parse(css)
 OUT_CSS.write_text(scoped, encoding="utf-8")
 
 data = json.loads(JSON_SRC.read_text(encoding="utf-8"))
+
+# --- Externalise embedded assets -------------------------------------------
+# The content JSON used to carry every image/video as a base64 data URI
+# (~6.4 MB). Each asset is now written to apps/web/public/media/ and the JSON
+# holds a URL instead. Raster photos are re-encoded as WebP (max width capped)
+# so they download fast; SVG and video are written byte-for-byte.
+import base64, io
+from PIL import Image
+
+MEDIA_DIR = pathlib.Path("apps/web/public/media")
+PHOTO_MAX_WIDTH = 2000   # hero/vision photos; source vision photo is 5000px
+WEBP_QUALITY = 80
+MIME_EXT = {"image/svg+xml": "svg", "video/mp4": "mp4", "video/webm": "webm"}
+
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+for stale in MEDIA_DIR.glob("*"):
+    stale.unlink()  # regenerate from scratch so removed assets don't linger
+
+# Assets the site no longer renders. Dropped here so they never reach the
+# output, even though the source content JSON still carries them.
+UNUSED_ASSETS = {"processVideo"}
+for key in UNUSED_ASSETS:
+    data.get("assets", {}).pop(key, None)
+
+for key, value in list(data.get("assets", {}).items()):
+    if not isinstance(value, str) or not value.startswith("data:"):
+        continue
+    header, b64 = value.split(",", 1)
+    mime = header[5:].split(";")[0]
+    raw = base64.b64decode(b64)
+    if mime.startswith("image/") and mime not in MIME_EXT:
+        im = Image.open(io.BytesIO(raw))
+        if im.width > PHOTO_MAX_WIDTH:
+            im = im.resize((PHOTO_MAX_WIDTH, round(im.height * PHOTO_MAX_WIDTH / im.width)), Image.LANCZOS)
+        name = f"{key}.webp"
+        im.convert("RGB").save(MEDIA_DIR / name, "WEBP", quality=WEBP_QUALITY, method=6)
+    else:
+        name = f"{key}.{MIME_EXT.get(mime, 'bin')}"
+        (MEDIA_DIR / name).write_bytes(raw)
+    data["assets"][key] = f"/media/{name}"
+
+print("MEDIA:", {p.name: p.stat().st_size for p in sorted(MEDIA_DIR.glob("*"))})
+
 OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
 OUT_JSON.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { useProject, TLink, OrgModalProvider } from "./content";
 import "./marketing.css";
+import "./overrides.css";
 
 function Nav() {
   const { project } = useProject();
@@ -33,12 +34,15 @@ function Nav() {
     .filter((n) => !isHidden(n.href))
     .map((n) => ({ ...n, children: (n.children ?? []).filter((c) => !isHidden(c.href)) }));
   const routePath = "/" + (location.pathname.split("/")[1] ?? "");
+  // On the homepage the header floats over the full-screen hero video: transparent,
+  // with white text and the white logo. Every other page keeps the white bar.
+  const overHero = routePath === "/home";
 
   return (
-    <header className="site-nav">
+    <header className={`site-nav${overHero ? " site-nav--over-hero" : ""}`}>
       <div className="wrap nav-inner">
         <a href="/home" className="brand-link" aria-label="Tradelomacy home">
-          <img src={project.assets.logo} alt="TRADELOMACY" />
+          <img src={overHero ? project.assets.logoWhite : project.assets.logo} alt="TRADELOMACY" />
         </a>
         <nav className="nav-links" aria-label="Main navigation" ref={navRef}>
           {visibleNav.map((n, i) =>

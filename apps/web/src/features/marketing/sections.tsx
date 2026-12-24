@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { ProcessAnimation } from "./ProcessAnimation";
+import { HeroVideo } from "./HeroVideo";
 import type { Project, Section } from "./content";
 import { text, TLink, accentParts } from "./content";
 import { TradeForm } from "./forms/TradeForm";
@@ -396,6 +397,7 @@ export function SectionView({ project, route, i, section: s }: { project: Projec
       className={sectionClass(route, s)}
       style={sectionStyle(project, s)}
     >
+      {s.type === "hero" && s.image ? <HeroVideo /> : null}
       {html}
     </section>
   );
