@@ -127,6 +127,7 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
   const [catalogueMode, setCatalogueMode] = useState<"file" | "link">("file");
   const [linkUrl, setLinkUrl] = useState("");
   const [draftRestoredAt, setDraftRestoredAt] = useState<string | null>(null);
+  const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(null);
 
   // Restore an unsent draft once per invite. Runs before the user can edit,
   // so the restored values are never overwritten by the defaults.
@@ -154,7 +155,12 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
         clearDraft(inviteToken);
         return;
       }
-      saveDraft(inviteToken, { values, consent, catalogueMode, linkUrl });
+      const savedAt = saveDraft(inviteToken, { values, consent, catalogueMode, linkUrl });
+      if (savedAt) {
+        // Store only HH:MM and bail out when unchanged, so typing does not re-render the form.
+        const hhmm = new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setLastSavedLabel((prev) => (prev === hhmm ? prev : hhmm));
+      }
     };
     const sub = watch(save);
     save();
@@ -302,6 +308,11 @@ export default function FormPage({ standalone = false }: { standalone?: boolean 
                 Discard draft
               </button>
             </div>
+          )}
+          {lastSavedLabel && (
+            <p aria-live="polite" className="text-right text-xs text-brand-ink/60">
+              Draft saved {lastSavedLabel}
+            </p>
           )}
           <CompanyProfileSection {...formProps} />
 

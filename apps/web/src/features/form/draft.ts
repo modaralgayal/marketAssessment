@@ -37,15 +37,16 @@ export function loadDraft(inviteToken: string): FormDraft | null {
   }
 }
 
-export function saveDraft(inviteToken: string, draft: Omit<FormDraft, "savedAt">): void {
-  if (!inviteToken) return;
+/** Returns the ISO timestamp written, or null when nothing was stored. */
+export function saveDraft(inviteToken: string, draft: Omit<FormDraft, "savedAt">): string | null {
+  if (!inviteToken) return null;
+  const savedAt = new Date().toISOString();
   try {
-    window.localStorage.setItem(
-      keyFor(inviteToken),
-      JSON.stringify({ ...draft, savedAt: new Date().toISOString() }),
-    );
+    window.localStorage.setItem(keyFor(inviteToken), JSON.stringify({ ...draft, savedAt }));
+    return savedAt;
   } catch {
     // Quota exceeded or storage blocked: drafting silently degrades to in-memory only.
+    return null;
   }
 }
 
