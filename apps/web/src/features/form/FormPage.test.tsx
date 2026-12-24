@@ -38,11 +38,10 @@ function renderForm() {
 
 /** Locate the control (input/textarea/button) for a labelled field. */
 function controlFor(label: RegExp): HTMLElement {
-  const labelEl = screen.getByText(label, { selector: "span" });
-  const wrapper = labelEl.closest("div");
-  const el = wrapper?.querySelector("input, textarea, button");
-  if (!el) throw new Error(`No control found for label ${label}`);
-  return el as HTMLElement;
+  const labelEl = screen.getByText(label, { selector: "label" }) as HTMLLabelElement;
+  const el = labelEl.htmlFor ? document.getElementById(labelEl.htmlFor) : null;
+  if (!el) throw new Error(`No control associated with label ${label}`);
+  return el;
 }
 
 function fillText(label: RegExp, value: string) {
@@ -103,7 +102,7 @@ async function fillAllRequiredFields() {
   pickFirstOption(/Currently Active in Any GCC Market\?/);
 
   // Selecting "Yes" reveals the required GCC-situation textarea.
-  const gccLabel = await screen.findByText(/Describe Your Current GCC Situation/, { selector: "span" });
+  const gccLabel = await screen.findByText(/Describe Your Current GCC Situation/, { selector: "label" });
   const gccEl = gccLabel.closest("div")?.querySelector("textarea") as HTMLTextAreaElement;
   fireEvent.change(gccEl, {
     target: { value: "Currently exporting to the UAE via a local distributor." },
@@ -217,9 +216,31 @@ describe("FormPage draft saving", () => {
 
   it("writes typed answers to the draft store for this invite", async () => {
     renderForm();
-    await screen.findByText(/Company Name/, { selector: "span" });
+    await screen.findByText(/Company Name/, { selector: "label" });
     fillText(/Company Name/, "Typed Oy");
     const stored = JSON.parse(window.localStorage.getItem("mea-assessment-draft:valid-token") ?? "{}");
     expect(stored.values.companyName).toBe("Typed Oy");
+  });
+});
+
+describe("FormPage accessibility", () => {
+  it("binds every field label to exactly one control with a unique id", async () => {
+    const { container } = renderForm();
+    await screen.findByText("Submit Assessment");
+    const labels = Array.from(container.querySelectorAll("label[for]")) as HTMLLabelElement[];
+    expect(labels.length).toBeGreaterThan(10);
+    const ids = Array.from(container.querySelectorAll("[id]")).map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const label of labels) {
+      const target = container.querySelector(`[id="${label.htmlFor}"]`);
+      expect(target, `label "${label.textContent}" points at a missing control`).not.toBeNull();
+    }
+  });
+
+  it("exposes a labelled text input by its visible label", async () => {
+    renderForm();
+    await screen.findByText("Submit Assessment");
+    const input = screen.getByLabelText(/company name/i);
+    expect(input.tagName).toBe("INPUT");
   });
 });

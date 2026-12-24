@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useId, useRef, useState } from "react";
 import { useClickOutside } from "../../lib/useClickOutside";
-import type { ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import {
   Controller,
   type Control,
@@ -36,6 +36,23 @@ export function Section({
 }
 
 /* ── Label + note wrapper ─────────────────────────────────────── */
+// The label is bound to the control via `htmlFor`; the control picks up the id
+// (and aria-invalid / aria-describedby) from this context. The first control that
+// reads the context is the labelled one — keep one control per Field.
+type FieldContextValue = { id: string; invalid: boolean; describedBy?: string };
+const FieldContext = createContext<FieldContextValue | null>(null);
+
+/** Props that bind a control to its enclosing Field's label, note and error. */
+function useControlProps() {
+  const ctx = useContext(FieldContext);
+  if (!ctx) return {};
+  return {
+    id: ctx.id,
+    "aria-invalid": ctx.invalid ? (true as const) : undefined,
+    "aria-describedby": ctx.describedBy,
+  };
+}
+
 export function Field({
   label,
   note,
@@ -49,16 +66,28 @@ export function Field({
   required?: boolean;
   children: ReactNode;
 }) {
+  const id = useId();
+  const noteId = note ? `${id}-note` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [noteId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="mb-[18px]">
-      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-brand-ink">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-brand-ink">
         {label}
-        {required && <span className="ml-0.5 text-brand-teal">*</span>}
-      </span>
-      {note && <span className="mb-1.5 block text-[11.5px] italic text-brand-muted">{note}</span>}
-      {children}
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-brand-teal">
+            *
+          </span>
+        )}
+      </label>
+      {note && (
+        <span id={noteId} className="mb-1.5 block text-[11.5px] italic text-brand-muted">
+          {note}
+        </span>
+      )}
+      <FieldContext.Provider value={{ id, invalid: Boolean(error), describedBy }}>{children}</FieldContext.Provider>
       {error && (
-        <span data-error="true" className="mt-1 block text-[11.5px] font-medium text-red-600">
+        <span id={errorId} data-error="true" className="mt-1 block text-[11.5px] font-medium text-red-600">
           {error}
         </span>
       )}
@@ -78,14 +107,22 @@ export function TextInput<T extends FieldValues>({
   placeholder?: string;
   type?: string;
 }) {
+  const controlProps = useControlProps();
   return (
     <input
       type={type}
       placeholder={placeholder}
+      {...controlProps}
       {...register(name)}
       className="block w-full rounded border border-brand-line bg-white px-3 py-2 text-[13px] text-brand-ink outline-none focus:border-brand-teal"
     />
   );
+}
+
+/* ── Raw input bound to the enclosing Field (file / link inputs) ── */
+export function FieldControl(props: InputHTMLAttributes<HTMLInputElement>) {
+  const controlProps = useControlProps();
+  return <input {...controlProps} {...props} />;
 }
 
 /* ── Textarea ─────────────────────────────────────────────────── */
@@ -100,10 +137,12 @@ export function TextArea<T extends FieldValues>({
   placeholder?: string;
   rows?: number;
 }) {
+  const controlProps = useControlProps();
   return (
     <textarea
       rows={rows}
       placeholder={placeholder}
+      {...controlProps}
       {...register(name)}
       className="block w-full resize-y rounded border border-brand-line bg-brand-bg-alt p-2.5 text-[13px] text-brand-ink outline-none focus:border-brand-teal"
     />
@@ -128,6 +167,7 @@ export function SelectField<T extends FieldValues>({
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const controlProps = useControlProps();
   const ref = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
 
@@ -148,6 +188,8 @@ export function SelectField<T extends FieldValues>({
           <div className="relative" ref={ref}>
             <button
               type="button"
+              {...controlProps}
+              aria-expanded={open}
               onClick={() => {
                 setOpen((v) => !v);
                 setQ("");
@@ -214,6 +256,7 @@ export function MultiSelectDropdown<T extends FieldValues>({
   maxLabels?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const controlProps = useControlProps();
   const ref = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
 
@@ -242,6 +285,8 @@ export function MultiSelectDropdown<T extends FieldValues>({
           <div className="relative" ref={ref}>
             <button
               type="button"
+              {...controlProps}
+              aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
               className={`flex w-full items-center justify-between rounded border border-brand-line bg-white px-3 py-2 text-[13px] outline-none focus:border-brand-teal ${
                 selected.length ? "text-brand-ink" : "text-brand-muted"

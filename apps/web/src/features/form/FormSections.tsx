@@ -1,7 +1,7 @@
 import type { ChangeEvent, Dispatch, RefObject, SetStateAction } from "react";
 import type { Control, FieldErrors, UseFormRegister } from "react-hook-form";
 import { type SubmissionInput, YES_NO_UNSURE_OPTIONS, OTHER_CERT_OPTIONS, GCC_MARKET_OPTIONS, SALES_CHANNEL_OPTIONS, FROZEN_STORAGE_OPTIONS, SHELF_LIFE_OPTIONS, BRAND_APPROACH_OPTIONS, TARGET_POTENTIAL_OPTIONS, CAPACITY_OPTIONS, SFDA_OPTIONS, ADAPTABILITY_OPTIONS, FILE_CONSTRAINTS } from "@mea/shared";
-import { Section, Field, TextInput, TextArea, SelectField, MultiSelectDropdown } from "./fields";
+import { Section, Field, FieldControl, TextInput, TextArea, SelectField, MultiSelectDropdown } from "./fields";
 import type { FormMode } from "./Chrome";
 import { COUNTRY_OPTIONS, REVENUE_OPTIONS_CAPPED, YES_NO, tabClass } from "./formShared";
 
@@ -248,7 +248,7 @@ export function ProductsOperationsSection(props: FormMethods & ProductsProps) {
                 </div>
                 {catalogueMode === "file" ? (
                   <>
-                    <input
+                    <FieldControl
                       type="file"
                       multiple
                       accept={FILE_CONSTRAINTS.allowedExtensions.join(",")}
@@ -266,7 +266,7 @@ export function ProductsOperationsSection(props: FormMethods & ProductsProps) {
                     )}
                   </>
                 ) : (
-                  <input
+                  <FieldControl
                     type="url"
                     value={linkUrl}
                     onChange={(e) => {

@@ -24,8 +24,8 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5" id={id} data-field-error={error ? "" : undefined}>
-      <Label>
+    <div className="space-y-1.5" data-field-error={error ? "" : undefined}>
+      <Label htmlFor={id}>
         {label}
         {required && <span className="text-brand-teal"> *</span>}
       </Label>
@@ -55,6 +55,8 @@ export function TextField({
   return (
     <Field label={label} required={required} error={error} id={id}>
       <Input
+        id={id}
+        aria-invalid={error ? true : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -86,6 +88,8 @@ export function SelectField({
   return (
     <Field label={label} required={required} error={error} id={id}>
       <select
+        id={id}
+        aria-invalid={error ? true : undefined}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         className="flex h-10 w-full rounded-xl border border-brand-line bg-white px-3 text-sm text-brand-ink outline-none focus:border-brand-teal"
