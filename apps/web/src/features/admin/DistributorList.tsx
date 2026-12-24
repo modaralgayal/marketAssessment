@@ -4,9 +4,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDistributors, deleteDistributor, syncDistributorsFromSheet, recalcDataTiers } from "../../lib/api";
 import { getSheetsToken, preloadGis } from "../../lib/googleSheets";
 import AdminLayout from "./AdminLayout";
+import { useToast } from "../../components/ui/toast";
 
 export default function DistributorList() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const { data, isLoading, error } = useQuery({
     queryKey: ["distributors"],
     queryFn: fetchDistributors,
@@ -26,10 +28,10 @@ export default function DistributorList() {
     try {
       setRecalcTiers(true);
       const result = await recalcDataTiers();
-      alert(`Recalculated tiers for ${result.updated} distributors.`);
+      toast.success(`Recalculated tiers for ${result.updated} distributors.`);
       await queryClient.invalidateQueries({ queryKey: ["distributors"] });
     } catch (err: any) {
-      alert(err.message ?? "Failed to recalculate tiers.");
+      toast.error(err.message ?? "Failed to recalculate tiers.");
     } finally {
       setRecalcTiers(false);
     }
@@ -42,7 +44,7 @@ export default function DistributorList() {
       await deleteDistributor(id);
       await queryClient.invalidateQueries({ queryKey: ["distributors"] });
     } catch (err: any) {
-      alert(err.message ?? "Failed to delete distributor");
+      toast.error(err.message ?? "Failed to delete distributor");
     } finally {
       setDeletingId(null);
     }
@@ -61,10 +63,13 @@ export default function DistributorList() {
       ]);
 
       const result = await syncDistributorsFromSheet(token);
-      alert(`Sync complete: ${result.imported} imported, ${result.updated} updated, ${result.skipped} skipped.${result.errors.length ? `\n\nErrors:\n${result.errors.slice(0, 5).join("\n")}${result.errors.length > 5 ? `\n…and ${result.errors.length - 5} more` : ""}` : ""}`);
+      toast.success(`Sync complete: ${result.imported} imported, ${result.updated} updated, ${result.skipped} skipped.`);
+      if (result.errors.length) {
+        toast.error(`${result.errors.length} row(s) failed to sync. First: ${result.errors[0]}`);
+      }
       await queryClient.invalidateQueries({ queryKey: ["distributors"] });
     } catch (err: any) {
-      alert(err.message ?? "Failed to sync from Google Sheets.");
+      toast.error(err.message ?? "Failed to sync from Google Sheets.");
     } finally {
       setSyncing(false);
     }

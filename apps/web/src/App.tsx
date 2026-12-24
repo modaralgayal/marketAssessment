@@ -1,43 +1,59 @@
-import { useEffect } from "react";
-import { Routes, Route, Navigate, useParams, useNavigate } from "react-router-dom";
-import FormPage from "./features/form/FormPage";
-import AdminLogin from "./features/admin/AdminLogin";
-import DistributorList from "./features/admin/DistributorList";
-import DistributorProfile from "./features/admin/DistributorProfile";
-import DistributorForm from "./features/admin/DistributorForm";
-import CustomerList from "./features/admin/CustomerList";
-import CustomerForm from "./features/admin/CustomerForm";
-import CustomerProfile from "./features/admin/CustomerProfile";
-import CustomerProfileForm from "./features/admin/CustomerProfileForm";
+import { Suspense, lazy, useEffect, type ComponentType } from "react";
+import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from "react-router-dom";
 import ProtectedRoute from "./features/admin/ProtectedRoute";
-import Signup from "./features/auth/Signup";
-import Login from "./features/auth/Login";
 import RequireRole from "./features/auth/RequireRole";
 import PublicOnlyRoute from "./features/auth/PublicOnlyRoute";
-import ResetPassword from "./features/auth/ResetPassword";
-import AccessRequests from "./features/admin/AccessRequests";
-import AccountsList from "./features/admin/AccountsList";
-import Invites from "./features/admin/Invites";
-import ReceivedCards from "./features/admin/ReceivedCards";
-import ManufacturerDashboard, {
-  ManufacturerOverviewRoute,
-  ManufacturerCardsRoute,
-} from "./features/manufacturer/ManufacturerDashboard";
-import BuyerDashboard, {
-  BuyerOverviewRoute,
-  BuyerMarketRoute,
-} from "./features/buyer/BuyerDashboard";
-import AccountSettings from "./features/settings/AccountSettings";
-import ConversationsPanel from "./features/conversation/ConversationsPanel";
-import BuyerEngagementPanel from "./features/manufacturer/BuyerEngagementPanel";
-import SourcingInquiryPanel from "./features/buyer/SourcingInquiryPanel";
-import ManufacturerProfileForm from "./features/manufacturer/ManufacturerProfileForm";
-import ManufacturerPublicProfile from "./features/manufacturer/ManufacturerPublicProfile";
-import BuyerProfileForm from "./features/buyer/BuyerProfileForm";
-import BuyerPublicProfile from "./features/buyer/BuyerPublicProfile";
-import { MarketingPage } from "./features/marketing/pages";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { useAuth } from "./lib/auth";
 import { setUnauthorizedHandler } from "./lib/api";
+
+/**
+ * Route-level code splitting: each page is its own chunk, loaded on first visit.
+ * Named exports are adapted to `default` so React.lazy can load them.
+ */
+function lazyNamed<P extends object = object>(loader: () => Promise<Record<string, unknown>>, name: string) {
+  return lazy(() => loader().then((m) => ({ default: m[name] as ComponentType<P> })));
+}
+
+const FormPage = lazy(() => import("./features/form/FormPage"));
+const AdminLogin = lazy(() => import("./features/admin/AdminLogin"));
+const DistributorList = lazy(() => import("./features/admin/DistributorList"));
+const DistributorProfile = lazy(() => import("./features/admin/DistributorProfile"));
+const DistributorForm = lazy(() => import("./features/admin/DistributorForm"));
+const CustomerList = lazy(() => import("./features/admin/CustomerList"));
+const CustomerForm = lazy(() => import("./features/admin/CustomerForm"));
+const CustomerProfile = lazy(() => import("./features/admin/CustomerProfile"));
+const CustomerProfileForm = lazy(() => import("./features/admin/CustomerProfileForm"));
+const Signup = lazy(() => import("./features/auth/Signup"));
+const Login = lazy(() => import("./features/auth/Login"));
+const ResetPassword = lazy(() => import("./features/auth/ResetPassword"));
+const AccessRequests = lazy(() => import("./features/admin/AccessRequests"));
+const AccountsList = lazy(() => import("./features/admin/AccountsList"));
+const Invites = lazy(() => import("./features/admin/Invites"));
+const ReceivedCards = lazy(() => import("./features/admin/ReceivedCards"));
+const ManufacturerDashboard = lazy(() => import("./features/manufacturer/ManufacturerDashboard"));
+const ManufacturerOverviewRoute = lazyNamed(() => import("./features/manufacturer/ManufacturerDashboard"), "ManufacturerOverviewRoute");
+const ManufacturerCardsRoute = lazyNamed(() => import("./features/manufacturer/ManufacturerDashboard"), "ManufacturerCardsRoute");
+const BuyerDashboard = lazy(() => import("./features/buyer/BuyerDashboard"));
+const BuyerOverviewRoute = lazyNamed(() => import("./features/buyer/BuyerDashboard"), "BuyerOverviewRoute");
+const BuyerMarketRoute = lazyNamed(() => import("./features/buyer/BuyerDashboard"), "BuyerMarketRoute");
+const AccountSettings = lazy(() => import("./features/settings/AccountSettings"));
+const ConversationsPanel = lazy(() => import("./features/conversation/ConversationsPanel"));
+const BuyerEngagementPanel = lazy(() => import("./features/manufacturer/BuyerEngagementPanel"));
+const SourcingInquiryPanel = lazy(() => import("./features/buyer/SourcingInquiryPanel"));
+const ManufacturerProfileForm = lazy(() => import("./features/manufacturer/ManufacturerProfileForm"));
+const ManufacturerPublicProfile = lazy(() => import("./features/manufacturer/ManufacturerPublicProfile"));
+const BuyerProfileForm = lazy(() => import("./features/buyer/BuyerProfileForm"));
+const BuyerPublicProfile = lazy(() => import("./features/buyer/BuyerPublicProfile"));
+const MarketingPage = lazyNamed<{ route: string }>(() => import("./features/marketing/pages"), "MarketingPage");
+
+function RouteFallback() {
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">
+      Loading…
+    </div>
+  );
+}
 
 function MarketingPageFromSlug() {
   const { slug } = useParams();
@@ -48,9 +64,9 @@ export default function App() {
   const { logout, account } = useAuth();
   const navigate = useNavigate();
 
-  // When any authenticated request returns 401 (expired / invalid token) on an
-  // already-established session, sign the user out app-wide and return them to
-  // the sign-in page instead of surfacing raw "Missing bearer token" errors.
+  // When any authenticated request returns 401 (session cookie expired or
+  // revoked) on an already-established session, sign the user out app-wide and
+  // return them to the sign-in page instead of surfacing raw API errors.
   // We deliberately do NOT fire this while an account is still being resolved
   // right after sign-in: a 401 there means the session couldn't be established
   // (e.g. the server rejected the token), and auto-logging-out would bounce the
@@ -63,7 +79,11 @@ export default function App() {
     });
   }, [logout, navigate, account]);
 
+  const location = useLocation();
+
   return (
+    <Suspense fallback={<RouteFallback />}>
+      <ErrorBoundary key={location.pathname}>
       <Routes>
         {/* Legacy standalone assessment form. Reached only at its own path via a
             form-invite link — there is intentionally NO global invite-lock, so
@@ -278,5 +298,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
+    </Suspense>
   );
 }

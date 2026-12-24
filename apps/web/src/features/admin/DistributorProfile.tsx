@@ -5,6 +5,7 @@ import { fetchDistributor, deleteDistributor, fetchDataTierTemplate, recalcDistr
 import { getSheetsToken, preloadGis } from "../../lib/googleSheets";
 import type { DataTierTemplate, DataTierField } from "@mea/shared";
 import AdminLayout from "./AdminLayout";
+import { useToast } from "../../components/ui/toast";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -98,6 +99,7 @@ export default function DistributorProfile() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [deleting, setDeleting] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -124,7 +126,7 @@ export default function DistributorProfile() {
       await recalcDistributorTier(id);
       await queryClient.invalidateQueries({ queryKey: ["distributor", id] });
     } catch (err) {
-      alert("Failed to recalculate tier.");
+      toast.error("Failed to recalculate tier.");
     } finally {
       setRecalculating(false);
     }
@@ -145,7 +147,7 @@ export default function DistributorProfile() {
       await syncSingleDistributorFromSheet(id, token);
       await queryClient.invalidateQueries({ queryKey: ["distributor", id] });
     } catch (err: any) {
-      alert(err.message ?? "Failed to sync distributor from Google Sheets.");
+      toast.error(err.message ?? "Failed to sync distributor from Google Sheets.");
     } finally {
       setSyncing(false);
     }
@@ -160,7 +162,7 @@ export default function DistributorProfile() {
       await queryClient.invalidateQueries({ queryKey: ["distributors"] });
       navigate("/admin/distributors");
     } catch (err) {
-      alert("Failed to delete distributor.");
+      toast.error("Failed to delete distributor.");
     } finally {
       setDeleting(false);
     }

@@ -119,7 +119,7 @@ e.g. `SuggestedQuestions.tsx`).
 - A toggle reveals the **other party's** suggested questions (so each side can anticipate
   what they'll be asked). *(Open question — see §9.)*
 - "Regenerate" button re-calls the endpoint (loading + error states).
-- New API call: `fetchSuggestions(conversationId)` in `apps/web/src/lib/api.ts`, typed from
+- New API call: `fetchSuggestions(conversationId)` in `apps/web/src/lib/api/ (per-domain module)`, typed from
   the shared DTO.
 
 ## 7. Data model notes

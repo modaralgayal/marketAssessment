@@ -16,8 +16,8 @@ function accountResolutionError(message: string): string {
   if (/invalid or expired token/i.test(message)) {
     return "We couldn't verify your Google sign-in with the server. This usually means the app's Firebase project doesn't match the backend, or this page's domain isn't authorized for sign-in. Please contact support or try again.";
   }
-  if (/missing bearer token/i.test(message)) {
-    return "Your sign-in session wasn't sent to the server. Please try again, and check that the app is online.";
+  if (/not signed in/i.test(message)) {
+    return "Your sign-in session isn't active on the server. Please sign in again.";
   }
   return message || "Something went wrong while loading your workspace. Please try again.";
 }

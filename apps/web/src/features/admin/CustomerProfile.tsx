@@ -19,6 +19,7 @@ import {
 } from "@mea/shared";
 import { fetchCustomer, deleteCustomer, fetchCustomerFileUrl, setCustomerCategory } from "../../lib/api";
 import AdminLayout from "./AdminLayout";
+import { useToast } from "../../components/ui/toast";
 import {
   Card,
   CardHeader,
@@ -79,6 +80,7 @@ const categoryVariant: Record<string, "default" | "amber" | "muted"> = {
 export default function CustomerProfile() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -95,7 +97,7 @@ export default function CustomerProfile() {
       await setCustomerCategory(id, target);
       await queryClient.invalidateQueries({ queryKey: ["customer", id] });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to update category");
+      toast.error(err instanceof Error ? err.message : "Failed to update category");
     } finally {
       setMoving(false);
     }
@@ -131,7 +133,7 @@ export default function CustomerProfile() {
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
       navigate("/admin/customers");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete customer");
+      toast.error(err instanceof Error ? err.message : "Failed to delete customer");
     } finally {
       setDeleting(false);
     }
@@ -350,7 +352,7 @@ export default function CustomerProfile() {
                             const { url } = await fetchCustomerFileUrl(f.id);
                             window.open(url, "_blank", "noopener");
                           } catch (err) {
-                            alert(err instanceof Error ? err.message : "Failed to get download link");
+                            toast.error(err instanceof Error ? err.message : "Failed to get download link");
                           }
                         }}
                       >

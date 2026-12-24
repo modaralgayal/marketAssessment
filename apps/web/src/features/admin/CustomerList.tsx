@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchCustomers, deleteCustomer } from "../../lib/api";
 import AdminLayout from "./AdminLayout";
+import { useToast } from "../../components/ui/toast";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -27,6 +28,7 @@ const TABS: Array<{ key: Cat; label: string }> = [
 
 export default function CustomerList() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const { data, isLoading, error } = useQuery({
     queryKey: ["customers"],
     queryFn: fetchCustomers,
@@ -43,7 +45,7 @@ export default function CustomerList() {
       await deleteCustomer(id);
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete customer");
+      toast.error(err instanceof Error ? err.message : "Failed to delete customer");
     } finally {
       setDeletingId(null);
     }
